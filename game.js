@@ -56,6 +56,7 @@ const BARRIER_STATES = Object.freeze({
 });
 
 const BARRIER_PHASE_DURATION = 5;
+const MAX_LEVELS = 2;
 
 const gameState = {
   current: GAME_STATES.MENU,
@@ -401,10 +402,18 @@ function updateGameStatus() {
   };
   const [defaultTitle, defaultMessage] = stateMessages[gameState.current];
   const introductoryMenu = gameState.current === GAME_STATES.MENU && gameState.level === 1;
-  const title = introductoryMenu ? "Level 1 · Introductory centrifuge" : defaultTitle;
-  const message = introductoryMenu
-    ? "Press Enter to begin. Spin both drums and collect all 8 ores in the outer rings."
-    : defaultMessage;
+  const campaignComplete = gameState.current === GAME_STATES.WINNING &&
+    gameState.level === MAX_LEVELS && gameState.levelsCompleted === MAX_LEVELS;
+  const title = campaignComplete
+    ? "Campaign complete!"
+    : introductoryMenu
+      ? "Level 1 · Introductory centrifuge"
+      : defaultTitle;
+  const message = campaignComplete
+    ? "You cleared both levels. Press Enter to start a new run."
+    : introductoryMenu
+      ? "Press Enter to begin. Spin both drums and collect all 8 ores in the outer rings."
+      : defaultMessage;
 
   if (!title || !message) {
     throw new Error(`Unknown game state "${gameState.current}".`);
@@ -413,8 +422,20 @@ function updateGameStatus() {
   gameStateTitle.textContent = title;
   gameStateMessage.textContent = message;
   gameStatePanel.hidden = gameState.current === GAME_STATES.PLAYING;
+  const levelOneProgress = gameState.levelsCompleted >= 1
+    ? "complete"
+    : gameState.level === 1 && gameState.current !== GAME_STATES.MENU
+      ? "in progress"
+      : "ready";
+  const levelTwoProgress = gameState.levelsCompleted >= 2
+    ? "complete"
+    : gameState.level >= 2
+      ? "in progress"
+      : gameState.levelsCompleted === 1
+        ? "unlocked"
+        : "locked";
   const shardStatus = gameState.level >= 2 ? "shards active" : "shards dormant";
-  levelStatus.textContent = `Level ${gameState.level} · ${gameState.levelsCompleted} completed · ${gameObjects.densityDrums.length} nodes · ${shardStatus}`;
+  levelStatus.textContent = `Level 1 ${levelOneProgress} · Level 2 ${levelTwoProgress} · ${gameObjects.densityDrums.length} nodes · ${shardStatus}`;
   introControls.hidden = gameState.level !== 1;
   advancedControls.hidden = gameState.level === 1;
   updateBarrierPhaseDisplay();
@@ -594,6 +615,10 @@ function startGame() {
 
 function completeLevel() {
   requireGameState(GAME_STATES.PLAYING, "complete a level");
+  if (gameState.level > MAX_LEVELS || gameState.collection.collected !== gameState.collection.total) {
+    throw new Error("Cannot complete a level until every ore has been collected.");
+  }
+
   gameState.levelsCompleted += 1;
   gameState.current = GAME_STATES.WINNING;
   updateGameStatus();
@@ -601,7 +626,11 @@ function completeLevel() {
 
 function advanceLevel() {
   requireGameState(GAME_STATES.WINNING, "advance to the next level");
-  gameState.level += 1;
+  if (gameState.level !== 1 || gameState.levelsCompleted !== 1) {
+    throw new Error("Level 2 unlocks only after completing Level 1.");
+  }
+
+  gameState.level = MAX_LEVELS;
   configureLevelLayout(gameState.level);
   gameObjects.centrifuge.angularVelocity = 0;
   gameObjects.centrifuge.rotation = 0;
@@ -660,7 +689,11 @@ window.addEventListener("keydown", (event) => {
     if (gameState.current === GAME_STATES.MENU || gameState.current === GAME_STATES.LOSING) {
       startGame();
     } else if (gameState.current === GAME_STATES.WINNING) {
-      advanceLevel();
+      if (gameState.level < MAX_LEVELS) {
+        advanceLevel();
+      } else {
+        startGame();
+      }
     }
     return;
   }

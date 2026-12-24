@@ -413,7 +413,9 @@ function updateGameStatus() {
     ? "You cleared both levels. Press Enter to start a new run."
     : introductoryMenu
       ? "Press Enter to begin. Spin both drums and collect all 8 ores in the outer rings."
-      : defaultMessage;
+      : gameState.current === GAME_STATES.MENU && gameState.level >= 2
+        ? "Campaign paused. Press Enter to start a new run."
+        : defaultMessage;
 
   if (!title || !message) {
     throw new Error(`Unknown game state "${gameState.current}".`);
@@ -430,7 +432,9 @@ function updateGameStatus() {
   const levelTwoProgress = gameState.levelsCompleted >= 2
     ? "complete"
     : gameState.level >= 2
-      ? "in progress"
+      ? gameState.current === GAME_STATES.MENU
+        ? "paused"
+        : "in progress"
       : gameState.levelsCompleted === 1
         ? "unlocked"
         : "locked";
@@ -584,13 +588,7 @@ function requireGameState(expectedState, action) {
   }
 }
 
-function startGame() {
-  if (gameState.current === GAME_STATES.PLAYING) {
-    throw new Error("Cannot start a new game while a game is already in progress.");
-  }
-
-  gameState.level = 1;
-  gameState.levelsCompleted = 0;
+function resetCurrentLevel() {
   configureLevelLayout(gameState.level);
   player.x = width / 2;
   player.y = height / 2;
@@ -600,8 +598,6 @@ function startGame() {
   player.invulnerabilityTime = 0;
   player.speed = player.baseSpeed;
   player.barrierEffect = "none";
-  updatePlayerHealthStatus();
-  resetBarrierCycle();
   gameObjects.centrifuge.rotation = 0;
   gameObjects.centrifuge.angularVelocity = 0;
   gameObjects.densityDrums.forEach((drum) => {
@@ -610,7 +606,28 @@ function startGame() {
   resetOreCollection();
   pressedKeys.clear();
   gameState.current = GAME_STATES.PLAYING;
+  if (gameState.level >= 2) {
+    activateBarrierPhase(0);
+  } else {
+    resetBarrierCycle();
+  }
+  updatePlayerHealthStatus();
   updateGameStatus();
+}
+
+function startGame() {
+  if (gameState.current === GAME_STATES.PLAYING) {
+    throw new Error("Cannot start a new game while a game is already in progress.");
+  }
+
+  gameState.level = 1;
+  gameState.levelsCompleted = 0;
+  resetCurrentLevel();
+}
+
+function retryLevel() {
+  requireGameState(GAME_STATES.LOSING, "retry a level");
+  resetCurrentLevel();
 }
 
 function completeLevel() {
@@ -631,24 +648,7 @@ function advanceLevel() {
   }
 
   gameState.level = MAX_LEVELS;
-  configureLevelLayout(gameState.level);
-  gameObjects.centrifuge.angularVelocity = 0;
-  gameObjects.centrifuge.rotation = 0;
-  gameObjects.densityDrums.forEach((drum) => {
-    drum.rotation = 0;
-  });
-  player.x = width / 2;
-  player.y = height / 2;
-  player.previousX = player.x;
-  player.previousY = player.y;
-  player.health = 100;
-  player.invulnerabilityTime = 0;
-  updatePlayerHealthStatus();
-  gameObjects.barriers.forEach((barrier) => setBarrierActive(barrier.id, false));
-  resetOreCollection();
-  gameState.current = GAME_STATES.PLAYING;
-  activateBarrierPhase(0);
-  updateGameStatus();
+  resetCurrentLevel();
 }
 
 function loseGame() {
@@ -687,7 +687,11 @@ window.addEventListener("keydown", (event) => {
 
   if (key === "enter" && !event.repeat) {
     if (gameState.current === GAME_STATES.MENU || gameState.current === GAME_STATES.LOSING) {
-      startGame();
+      if (gameState.current === GAME_STATES.LOSING) {
+        retryLevel();
+      } else {
+        startGame();
+      }
     } else if (gameState.current === GAME_STATES.WINNING) {
       if (gameState.level < MAX_LEVELS) {
         advanceLevel();

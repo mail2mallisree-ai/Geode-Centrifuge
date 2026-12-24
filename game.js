@@ -67,6 +67,8 @@ const gameState = {
 const player = {
   x: width / 2,
   y: height / 2,
+  previousX: width / 2,
+  previousY: height / 2,
   radius: 12,
   speed: 3,
   health: 100,
@@ -621,6 +623,8 @@ function updatePlayerMovement(delta) {
 
   const horizontal = Number(pressedKeys.has("l")) - Number(pressedKeys.has("j"));
   const vertical = Number(pressedKeys.has("k")) - Number(pressedKeys.has("i"));
+  player.previousX = player.x;
+  player.previousY = player.y;
   const magnitude = Math.hypot(horizontal, vertical);
   if (magnitude === 0) {
     return;
@@ -685,14 +689,18 @@ function updatePlayerBarrierInteractions() {
   }
 }
 
-function updateShardHazards(delta, time) {
+function updateShardPositions(time) {
   for (const shard of gameObjects.shards) {
+    shard.previousX = shard.x;
+    shard.previousY = shard.y;
     shard.x = shard.baseX + Math.sin(time * 1.1 + shard.phase) * shard.driftX;
     shard.y = shard.baseY + Math.cos(time * 1.4 + shard.phase) * shard.driftY;
     shard.rotation = time * shard.rotationSpeed + shard.phase;
   }
+}
 
-  if (gameState.current !== GAME_STATES.PLAYING || delta <= 0) {
+function updatePlayerShardCollision(delta) {
+  if (gameState.current !== GAME_STATES.PLAYING || gameState.level < 2 || delta <= 0) {
     return;
   }
 
@@ -701,15 +709,31 @@ function updateShardHazards(delta, time) {
     return;
   }
 
-  const shard = gameObjects.shards.find((candidate) =>
-    Math.hypot(player.x - candidate.x, player.y - candidate.y) <= candidate.hazardRadius
-  );
+  const playerMovement = {
+    startX: player.previousX,
+    startY: player.previousY,
+    endX: player.x,
+    endY: player.y
+  };
+  const shard = gameObjects.shards.find((candidate) => {
+    const shardMovement = {
+      startX: candidate.previousX,
+      startY: candidate.previousY,
+      endX: candidate.x,
+      endY: candidate.y
+    };
+    return segmentToSegmentDistance(playerMovement, shardMovement) <= candidate.hazardRadius;
+  });
   if (!shard) {
     return;
   }
 
   player.health = Math.max(0, player.health - SHARD_DAMAGE);
   player.invulnerabilityTime = SHARD_INVULNERABILITY_TIME;
+  player.x = gameObjects.centrifuge.x;
+  player.y = gameObjects.centrifuge.y;
+  player.speed = player.baseSpeed;
+  player.barrierEffect = "none";
   updatePlayerHealthStatus();
 
   if (player.health === 0) {

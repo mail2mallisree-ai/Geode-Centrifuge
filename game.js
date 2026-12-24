@@ -1085,14 +1085,37 @@ function drawMachineNode(drum, collector, index, time, pulse, activeColor, spinn
   machineContext.save();
   machineContext.translate(x, y);
   machineContext.rotate(rotation * 0.35);
+  const collectionCapacity = gameState.collection.total / gameObjects.collectors.length;
+  const collectionRatio = Math.min(1, collector.collectedOres.length / collectionCapacity);
+  const ringPulse = (Math.sin(time * 4 + index) + 1) / 2;
+
+  machineContext.beginPath();
+  machineContext.arc(0, 0, collector.outerRadius, 0, Math.PI * 2);
+  machineContext.arc(0, 0, collector.innerRadius, 0, Math.PI * 2, true);
+  machineContext.fillStyle = color;
+  machineContext.globalAlpha = 0.1 + collectionRatio * 0.22 + ringPulse * 0.06;
+  machineContext.fill("evenodd");
+
+  machineContext.beginPath();
+  machineContext.arc(0, 0, collector.outerRadius, 0, Math.PI * 2);
+  machineContext.strokeStyle = color;
+  machineContext.lineWidth = 2;
+  machineContext.globalAlpha = 0.45 + collectionRatio * 0.35 + ringPulse * 0.15;
+  machineContext.shadowColor = color;
+  machineContext.shadowBlur = 3 + collectionRatio * 7 + ringPulse * 3;
+  machineContext.stroke();
+
+  machineContext.beginPath();
+  machineContext.arc(0, 0, collector.innerRadius, 0, Math.PI * 2);
+  machineContext.setLineDash([2, 3]);
+  machineContext.lineWidth = 1;
+  machineContext.globalAlpha = 0.42;
+  machineContext.stroke();
+  machineContext.setLineDash([]);
+  machineContext.shadowBlur = 0;
+  machineContext.globalAlpha = 1;
   machineContext.strokeStyle = color;
   machineContext.lineWidth = 1;
-  machineContext.globalAlpha = 0.3;
-  [collector.innerRadius, collector.outerRadius].forEach((zoneRadius) => {
-    machineContext.beginPath();
-    machineContext.arc(0, 0, zoneRadius, 0, Math.PI * 2);
-    machineContext.stroke();
-  });
   machineContext.beginPath();
   machineContext.arc(0, 0, radius - 7, 0, Math.PI * 2);
   machineContext.setLineDash([3, 4]);

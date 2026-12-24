@@ -1476,12 +1476,12 @@ function renderCave(timestamp) {
   previousFrameTime = wallTime;
   resizeBackgroundBuffer();
   drawCave(time);
+  updateBarrierCycle(delta);
 
   canvasContext.imageSmoothingEnabled = false;
   canvasContext.clearRect(0, 0, canvas.width, canvas.height);
   canvasContext.drawImage(backgroundBuffer, 0, 0, canvas.width, canvas.height);
   drawCentrifuge(time, delta);
-  updateBarrierCycle(delta);
   updateOreMovement(delta);
   updatePlayerMovement(delta);
   updatePlayerBarrierInteractions();

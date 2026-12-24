@@ -937,9 +937,9 @@ function updateOreMovement(delta) {
     }
 
     const { drum, index } = drumEntry;
-    const drumSpin = spin * (index === 0 ? 1 : -1);
+    const drumSpin = spin * drum.spinDirection;
     const targetRadius = Math.min(
-      ore.baseOrbitRadius + drumSpin * drumSpin * ore.density * 1.1,
+      ore.baseOrbitRadius + drumSpin * drumSpin * ore.density * drum.separationFactor,
       collector.innerRadius - ore.radius
     );
     const radiusEase = 1 - Math.exp(-5 * delta);
@@ -1517,10 +1517,13 @@ function drawMachineOctagon(x, y, radius, fill, stroke, rotation = Math.PI / 8) 
 }
 
 function drawMachineChassis(centerX, centerY, statusColor, pulse, spinning) {
-  const facets = [
-    [-172, -52], [-146, -78], [146, -78], [172, -52],
-    [172, 52], [146, 78], [-146, 78], [-172, 52]
-  ];
+  const advanced = gameState.level >= 2;
+  const facets = advanced
+    ? [[0, -236], [207, -118], [207, 118], [0, 236], [-207, 118], [-207, -118]]
+    : [
+      [-172, -52], [-146, -78], [146, -78], [172, -52],
+      [172, 52], [146, 78], [-146, 78], [-172, 52]
+    ];
 
   machineContext.save();
   machineContext.beginPath();
@@ -1544,14 +1547,28 @@ function drawMachineChassis(centerX, centerY, statusColor, pulse, spinning) {
   machineContext.shadowBlur = 0;
 
   machineContext.beginPath();
-  machineContext.moveTo(centerX - 155, centerY - 49);
-  machineContext.lineTo(centerX - 133, centerY - 68);
-  machineContext.lineTo(centerX + 133, centerY - 68);
-  machineContext.lineTo(centerX + 155, centerY - 49);
-  machineContext.moveTo(centerX - 155, centerY + 49);
-  machineContext.lineTo(centerX - 133, centerY + 68);
-  machineContext.lineTo(centerX + 133, centerY + 68);
-  machineContext.lineTo(centerX + 155, centerY + 49);
+  if (advanced) {
+    const insetFacets = [[0, -216], [189, -108], [189, 108], [0, 216], [-189, 108], [-189, -108]];
+    insetFacets.forEach(([offsetX, offsetY], index) => {
+      const x = centerX + offsetX;
+      const y = centerY + offsetY;
+      if (index === 0) {
+        machineContext.moveTo(x, y);
+      } else {
+        machineContext.lineTo(x, y);
+      }
+    });
+    machineContext.closePath();
+  } else {
+    machineContext.moveTo(centerX - 155, centerY - 49);
+    machineContext.lineTo(centerX - 133, centerY - 68);
+    machineContext.lineTo(centerX + 133, centerY - 68);
+    machineContext.lineTo(centerX + 155, centerY - 49);
+    machineContext.moveTo(centerX - 155, centerY + 49);
+    machineContext.lineTo(centerX - 133, centerY + 68);
+    machineContext.lineTo(centerX + 133, centerY + 68);
+    machineContext.lineTo(centerX + 155, centerY + 49);
+  }
   machineContext.strokeStyle = "rgba(154, 200, 215, 0.55)";
   machineContext.lineWidth = 1;
   machineContext.stroke();
@@ -1574,7 +1591,7 @@ function drawMachineChassis(centerX, centerY, statusColor, pulse, spinning) {
 
 function drawMachineNode(drum, collector, index, time, pulse, activeColor, spinning) {
   const { x, y, radius, rotation } = drum;
-  const color = index === 0 ? "#70eaff" : "#b89aff";
+  const color = drum.color;
 
   machineContext.save();
   machineContext.shadowColor = color;
@@ -1654,24 +1671,26 @@ function drawMachineNode(drum, collector, index, time, pulse, activeColor, spinn
   drawMachineOctagon(x, y, 7, color, "#e5ffff", rotation + time * 0.15);
 
   machineContext.fillStyle = "#182638";
-  machineContext.fillRect(x - 24, y + radius + 18, 48, 13);
+  const labelY = drum.labelSide === "above" ? y - radius - 25 : y + radius + 18;
+  machineContext.fillRect(x - 24, labelY, 48, 13);
   machineContext.strokeStyle = "#577b92";
   machineContext.lineWidth = 1;
-  machineContext.strokeRect(x - 24, y + radius + 18, 48, 13);
+  machineContext.strokeRect(x - 24, labelY, 48, 13);
   machineContext.fillStyle = "#d4f5ff";
   machineContext.font = "bold 8px monospace";
   machineContext.textAlign = "center";
   machineContext.textBaseline = "middle";
-  machineContext.fillText(index === 0 ? "DRUM 01" : "DRUM 02", x, y + radius + 24.5);
+  machineContext.fillText(drum.label, x, labelY + 6.5);
 
-  const lampX = x - 12;
+  const lampX = drum.labelSide === "above" ? x + radius + 4 : x - 12;
+  const lampY = drum.labelSide === "above" ? y - 4 : y - radius - 20;
   machineContext.fillStyle = "#17283a";
-  machineContext.fillRect(lampX, y - radius - 20, 24, 8);
+  machineContext.fillRect(lampX, lampY, 24, 8);
   machineContext.fillStyle = activeColor;
   machineContext.globalAlpha = spinning ? 0.55 + pulse * 0.45 : 0.9;
   machineContext.shadowColor = activeColor;
   machineContext.shadowBlur = spinning ? 5 + pulse * 8 : 3;
-  machineContext.fillRect(lampX + 3, y - radius - 18, 18, 4);
+  machineContext.fillRect(lampX + 3, lampY + 2, 18, 4);
   machineContext.restore();
 }
 
@@ -1729,8 +1748,8 @@ function drawCentrifuge(time, delta) {
         : "#8ca9bb";
 
   centrifuge.rotation += centrifuge.angularVelocity * delta * 0.65;
-  gameObjects.densityDrums.forEach((drum, index) => {
-    drum.rotation += centrifuge.angularVelocity * delta * (index === 0 ? 1 : -1);
+  gameObjects.densityDrums.forEach((drum) => {
+    drum.rotation += centrifuge.angularVelocity * delta * drum.spinDirection;
   });
 
   if (machineCanvas.width !== gameCanvas.width || machineCanvas.height !== gameCanvas.height) {
@@ -1749,33 +1768,31 @@ function drawCentrifuge(time, delta) {
 
   machineContext.save();
   machineContext.lineCap = "square";
-  machineContext.strokeStyle = "rgba(8, 15, 27, 0.9)";
-  machineContext.lineWidth = 18;
-  machineContext.beginPath();
-  machineContext.moveTo(gameObjects.densityDrums[0].x, centerY);
-  machineContext.lineTo(gameObjects.densityDrums[1].x, centerY);
-  machineContext.stroke();
-  machineContext.strokeStyle = "#607e91";
-  machineContext.lineWidth = 9;
-  machineContext.beginPath();
-  machineContext.moveTo(gameObjects.densityDrums[0].x + 31, centerY);
-  machineContext.lineTo(gameObjects.densityDrums[1].x - 31, centerY);
-  machineContext.stroke();
-  machineContext.strokeStyle = "#a7e8f4";
-  machineContext.lineWidth = 3;
-  machineContext.beginPath();
-  machineContext.moveTo(gameObjects.densityDrums[0].x + 37, centerY);
-  machineContext.lineTo(gameObjects.densityDrums[1].x - 37, centerY);
-  machineContext.stroke();
+  [
+    ["rgba(8, 15, 27, 0.9)", 18],
+    ["#607e91", 9],
+    ["#a7e8f4", 3]
+  ].forEach(([color, lineWidth]) => {
+    machineContext.strokeStyle = color;
+    machineContext.lineWidth = lineWidth;
+    machineContext.beginPath();
+    gameObjects.densityDrums.forEach((drum) => {
+      machineContext.moveTo(centerX, centerY);
+      machineContext.lineTo(drum.x, drum.y);
+    });
+    machineContext.stroke();
+  });
   machineContext.restore();
 
-  machineContext.fillStyle = "#111b2a";
-  machineContext.fillRect(centerX - 143, centerY + 68, 286, 12);
-  machineContext.fillStyle = "#34495b";
-  machineContext.fillRect(centerX - 130, centerY + 80, 260, 8);
-  machineContext.fillStyle = "#91afbd";
-  machineContext.fillRect(centerX - 106, centerY + 88, 34, 5);
-  machineContext.fillRect(centerX + 72, centerY + 88, 34, 5);
+  if (gameState.level === 1) {
+    machineContext.fillStyle = "#111b2a";
+    machineContext.fillRect(centerX - 143, centerY + 68, 286, 12);
+    machineContext.fillStyle = "#34495b";
+    machineContext.fillRect(centerX - 130, centerY + 80, 260, 8);
+    machineContext.fillStyle = "#91afbd";
+    machineContext.fillRect(centerX - 106, centerY + 88, 34, 5);
+    machineContext.fillRect(centerX + 72, centerY + 88, 34, 5);
+  }
 
   gameObjects.densityDrums.forEach((drum, index) => {
     const collector = gameObjects.collectors.find((zone) => zone.drumId === drum.id);
@@ -1783,9 +1800,11 @@ function drawCentrifuge(time, delta) {
       throw new Error(`Missing collector zone for drum "${drum.id}".`);
     }
     drawMachineNode(drum, collector, index, time, pulse, statusColor, isSpinning);
-    gameObjects.barriers.forEach((barrier) => {
-      drawBarrierGate(barrier, drum, time);
-    });
+    if (gameState.level >= 2) {
+      gameObjects.barriers.forEach((barrier) => {
+        drawBarrierGate(barrier, drum, time);
+      });
+    }
   });
 
   machineContext.save();
@@ -1807,7 +1826,11 @@ function drawCentrifuge(time, delta) {
   machineContext.font = "bold 9px monospace";
   machineContext.textAlign = "center";
   machineContext.textBaseline = "middle";
-  machineContext.fillText("QUARTZ // CENTRIFUGE", centerX, centerY - 81);
+  machineContext.fillText(
+    gameState.level >= 2 ? "TRIAD // CENTRIFUGE" : "QUARTZ // CENTRIFUGE",
+    centerX,
+    centerY - 81
+  );
 
   machineContext.fillStyle = "#142435";
   machineContext.fillRect(centerX - 42, centerY + 49, 84, 18);

@@ -624,12 +624,22 @@ function updateOreMovement(delta) {
       }
     }
 
+    movementSegment.endX = ore.x;
+    movementSegment.endY = ore.y;
     ore.velocityX = (ore.x - ore.previousX) / delta;
     ore.velocityY = (ore.y - ore.previousY) / delta;
 
-    const distanceToCollector = Math.hypot(ore.x - collector.x, ore.y - collector.y);
-    const nearestOreEdge = Math.max(0, distanceToCollector - ore.radius);
-    const farthestOreEdge = distanceToCollector + ore.radius;
+    const nearestCenterDistance = pointToSegmentDistance(
+      collector.x,
+      collector.y,
+      movementSegment
+    );
+    const farthestCenterDistance = Math.max(
+      Math.hypot(ore.previousX - collector.x, ore.previousY - collector.y),
+      Math.hypot(ore.x - collector.x, ore.y - collector.y)
+    );
+    const nearestOreEdge = Math.max(0, nearestCenterDistance - ore.radius);
+    const farthestOreEdge = farthestCenterDistance + ore.radius;
     const overlapsCollector = nearestOreEdge <= collector.outerRadius &&
       farthestOreEdge >= collector.innerRadius - 0.35;
 

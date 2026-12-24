@@ -542,7 +542,7 @@ function updatePlayerBarrierInteractions() {
           normalY = segmentX;
         }
         const normalLength = Math.hypot(normalX, normalY) || 1;
-        const separation = player.radius + barrier.thickness / 2 - distance + 0.5;
+        const separation = Math.max(0, player.radius + barrier.thickness / 2 - distance - 0.1);
         player.x += (normalX / normalLength) * separation;
         player.y += (normalY / normalLength) * separation;
         player.barrierEffect = "blocked";

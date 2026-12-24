@@ -31,28 +31,30 @@ function resizeBackgroundBuffer() {
   backgroundContext.setTransform(bufferWidth / width, 0, 0, bufferHeight / height, 0, 0);
 }
 
-function drawCrystal(x, y, crystalWidth, crystalHeight, pointsDown, colors, time) {
+function drawCrystal(x, y, crystalWidth, crystalHeight, pointsDown, colors, time, shape = 0) {
   const halfWidth = crystalWidth / 2;
-  const shoulderY = pointsDown ? y + crystalHeight * 0.72 : y + crystalHeight * 0.28;
+  const profile = shape % 3;
+  const shoulderFraction = [0.72, 0.65, 0.79][profile];
+  const leftShoulderInset = [0.32, 0.25, 0.37][profile];
+  const rightShoulderInset = [0.34, 0.28, 0.4][profile];
+  const tipOffset = [0, -0.07, 0.09][profile] * crystalWidth;
+  const shoulderY = pointsDown
+    ? y + crystalHeight * shoulderFraction
+    : y + crystalHeight * (1 - shoulderFraction);
   const tipY = pointsDown ? y + crystalHeight : y;
   const baseY = pointsDown ? y : y + crystalHeight;
+  const leftShoulderX = x - crystalWidth * leftShoulderInset;
+  const rightShoulderX = x + crystalWidth * rightShoulderInset;
+  const tipX = x + tipOffset;
   const pulse = (Math.sin(time * 1.4 + x * 0.027 + y * 0.011) + 1) / 2;
 
   backgroundContext.save();
   backgroundContext.beginPath();
-  if (pointsDown) {
-    backgroundContext.moveTo(x - halfWidth, baseY);
-    backgroundContext.lineTo(x - crystalWidth * 0.32, shoulderY);
-    backgroundContext.lineTo(x, tipY);
-    backgroundContext.lineTo(x + crystalWidth * 0.34, shoulderY);
-    backgroundContext.lineTo(x + halfWidth, baseY);
-  } else {
-    backgroundContext.moveTo(x - halfWidth, baseY);
-    backgroundContext.lineTo(x - crystalWidth * 0.34, shoulderY);
-    backgroundContext.lineTo(x, tipY);
-    backgroundContext.lineTo(x + crystalWidth * 0.32, shoulderY);
-    backgroundContext.lineTo(x + halfWidth, baseY);
-  }
+  backgroundContext.moveTo(x - halfWidth, baseY);
+  backgroundContext.lineTo(leftShoulderX, shoulderY);
+  backgroundContext.lineTo(tipX, tipY);
+  backgroundContext.lineTo(rightShoulderX, shoulderY);
+  backgroundContext.lineTo(x + halfWidth, baseY);
   backgroundContext.closePath();
 
   backgroundContext.shadowColor = colors.glow;
@@ -71,25 +73,17 @@ function drawCrystal(x, y, crystalWidth, crystalHeight, pointsDown, colors, time
   backgroundContext.stroke();
 
   backgroundContext.beginPath();
-  if (pointsDown) {
-    backgroundContext.moveTo(x - halfWidth, baseY);
-    backgroundContext.lineTo(x, shoulderY);
-    backgroundContext.lineTo(x, tipY);
-    backgroundContext.lineTo(x + crystalWidth * 0.12, shoulderY);
-    backgroundContext.lineTo(x + halfWidth, baseY);
-  } else {
-    backgroundContext.moveTo(x - halfWidth, baseY);
-    backgroundContext.lineTo(x, shoulderY);
-    backgroundContext.lineTo(x, tipY);
-    backgroundContext.lineTo(x + crystalWidth * 0.12, shoulderY);
-    backgroundContext.lineTo(x + halfWidth, baseY);
-  }
+  backgroundContext.moveTo(x - halfWidth, baseY);
+  backgroundContext.lineTo(x, shoulderY);
+  backgroundContext.lineTo(tipX, tipY);
+  backgroundContext.lineTo(rightShoulderX, shoulderY);
+  backgroundContext.lineTo(x + halfWidth, baseY);
   backgroundContext.closePath();
   backgroundContext.fillStyle = colors.facet;
   backgroundContext.fill();
 
   backgroundContext.beginPath();
-  backgroundContext.moveTo(x, tipY);
+  backgroundContext.moveTo(tipX, tipY);
   backgroundContext.lineTo(x, shoulderY);
   backgroundContext.strokeStyle = colors.highlight;
   backgroundContext.globalAlpha = 0.8;
@@ -262,7 +256,7 @@ function drawCave(time) {
     [670, 492, 48, 86, false, violet],
     [103, 277, 36, 77, false, quartz],
     [696, 302, 40, 84, true, violet]
-  ].forEach((crystal) => drawCrystal(...crystal, time));
+  ].forEach((crystal, index) => drawCrystal(...crystal, time, index));
 
   backgroundContext.save();
   const sparkles = [

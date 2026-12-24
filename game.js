@@ -9,11 +9,12 @@ const oreContext = oreCanvas.getContext("2d");
 const collectionCount = document.getElementById("collection-count");
 const collectionMeter = document.getElementById("collection-meter");
 const collectionLog = document.getElementById("collection-log");
+const barrierStatusLabel = document.getElementById("barrier-status");
 const backgroundBuffer = document.createElement("canvas");
 const backgroundContext = backgroundBuffer.getContext("2d");
 
 if (!context || !canvasContext || !machineContext || !oreContext || !collectionCount ||
-    !collectionMeter || !collectionLog || !backgroundContext) {
+    !collectionMeter || !collectionLog || !barrierStatusLabel || !backgroundContext) {
   throw new Error("Unable to initialize the game canvases.");
 }
 
@@ -32,6 +33,11 @@ const GAME_STATES = Object.freeze({
   LOSING: "losing"
 });
 
+const BARRIER_STATES = Object.freeze({
+  ACTIVE: "active",
+  INACTIVE: "inactive"
+});
+
 const gameState = {
   current: GAME_STATES.MENU,
   level: 1,
@@ -39,6 +45,8 @@ const gameState = {
   collection: {
     collected: 0,
     total: 0
+    baseSpeed: 3,
+    barrierEffect: "none"
   }
 };
 
@@ -60,6 +68,11 @@ const gameObjects = {
   densityDrums: [
     { id: "left", x: width * 0.36, y: height / 2, radius: 48, rotation: 0 },
     { id: "right", x: width * 0.64, y: height / 2, radius: 48, rotation: 0 }
+  ],
+  barriers: [
+    { id: "red", label: "Red", color: "#ff6378", effect: "block", angle: 0, innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE, interaction: "idle" },
+    { id: "amber", label: "Amber", color: "#ffc763", effect: "slow", angle: (Math.PI * 2) / 3, innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE, interaction: "idle" },
+    { id: "cyan", label: "Cyan", color: "#62edff", effect: "pass", angle: (Math.PI * 4) / 3, innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE, interaction: "idle" }
   ],
   collectors: [
     { id: "left-collector", name: "Left", drumId: "left", x: width * 0.36, y: height / 2, innerRadius: 38, outerRadius: 44, collectedOres: [] },
@@ -191,6 +204,41 @@ function updateCollectionProgress() {
   );
 }
 
+let lastBarrierStatus = "";
+
+function updateBarrierStatus() {
+  const status = gameObjects.barriers
+    .map((barrier, index) => `${index + 1} ${barrier.label}: ${barrier.state}`)
+    .join(" · ");
+
+  if (status !== lastBarrierStatus) {
+    barrierStatusLabel.textContent = status;
+    lastBarrierStatus = status;
+  }
+}
+
+function setBarrierActive(id, active) {
+  const barrier = gameObjects.barriers.find((candidate) => candidate.id === id);
+  if (!barrier) {
+    throw new Error(`Unknown centrifuge barrier "${id}".`);
+  }
+
+  barrier.state = active ? BARRIER_STATES.ACTIVE : BARRIER_STATES.INACTIVE;
+  barrier.interaction = "idle";
+  updateBarrierStatus();
+}
+
+function toggleBarrier(id) {
+  const barrier = gameObjects.barriers.find((candidate) => candidate.id === id);
+  if (!barrier) {
+    throw new Error(`Unknown centrifuge barrier "${id}".`);
+  }
+  setBarrierActive(id, barrier.state !== BARRIER_STATES.ACTIVE);
+  return barrier.state;
+}
+
+updateBarrierStatus();
+
 function resetOreCollection() {
   const ores = createOreCollection();
   gameObjects.ores.splice(0, gameObjects.ores.length, ...ores);
@@ -268,7 +316,9 @@ window.geodeGame = {
   completeLevel,
   advanceLevel,
   lose: loseGame,
-  returnToMenu
+  returnToMenu,
+  toggleBarrier,
+  setBarrierActive
 };
 
 window.addEventListener("keydown", (event) => {
@@ -289,6 +339,11 @@ window.addEventListener("keydown", (event) => {
 
   if (key === "escape") {
     returnToMenu();
+    return;
+  }
+
+  if (["1", "2", "3"].includes(key)) {
+    toggleBarrier(gameObjects.barriers[Number(key) - 1].id);
     return;
   }
 

@@ -14,6 +14,7 @@ const playerHealthMeter = document.getElementById("player-health-meter");
 const gameStatePanel = document.getElementById("game-state");
 const gameStateTitle = document.getElementById("game-state-title");
 const gameStateMessage = document.getElementById("game-state-message");
+const gameStateAction = document.getElementById("game-state-action");
 const actionFeedback = document.getElementById("action-feedback");
 const levelStatus = document.getElementById("level-status");
 const oreTypeLegend = document.getElementById("ore-type-legend");
@@ -28,7 +29,8 @@ const backgroundContext = backgroundBuffer.getContext("2d");
 if (!context || !canvasContext || !machineContext || !oreContext || !collectionCount ||
     !collectionMeter || !collectionLog || !playerHealthCount || !playerHealthMeter ||
     !gameStatePanel || !gameStateTitle ||
-    !gameStateMessage || !actionFeedback || !levelStatus || !oreTypeLegend || !barrierStatusLabel ||
+    !gameStateMessage || !gameStateAction || !actionFeedback || !levelStatus ||
+    !oreTypeLegend || !barrierStatusLabel ||
     !barrierPhaseLabel || !barrierPhaseMeter || !introControls || !advancedControls ||
     !backgroundContext) {
   throw new Error("Unable to initialize the game canvases.");
@@ -40,6 +42,8 @@ const pixelScale = 0.5;
 let animationTime = 0;
 let previousFrameTime = 0;
 const pressedKeys = new Set();
+let activePointerId = null;
+let playerMoveTarget = null;
 const maxSpinSpeed = 4.5;
 const SHARD_DAMAGE = 25;
 const SHARD_INVULNERABILITY_TIME = 1;
@@ -445,6 +449,14 @@ function updateGameStatus() {
   gameStateTitle.textContent = title;
   gameStateMessage.textContent = message;
   gameStatePanel.hidden = gameState.current === GAME_STATES.PLAYING;
+  const actionLabels = {
+    [GAME_STATES.MENU]: gameState.level >= 2 ? "Start new run" : "Start Level 1",
+    [GAME_STATES.PLAYING]: "",
+    [GAME_STATES.WINNING]: gameState.level < MAX_LEVELS ? "Continue to Level 2" : "Start new run",
+    [GAME_STATES.LOSING]: `Retry Level ${gameState.level}`
+  };
+  gameStateAction.textContent = actionLabels[gameState.current];
+  gameStateAction.hidden = gameState.current === GAME_STATES.PLAYING;
   const levelOneProgress = gameState.levelsCompleted >= 1
     ? "complete"
     : gameState.level === 1 && gameState.current !== GAME_STATES.MENU
@@ -615,6 +627,8 @@ function requireGameState(expectedState, action) {
 
 function resetCurrentLevel() {
   clearActionFeedback();
+  playerMoveTarget = null;
+  activePointerId = null;
   configureLevelLayout(gameState.level);
   player.x = width / 2;
   player.y = height / 2;
@@ -686,6 +700,8 @@ function loseGame() {
 
 function returnToMenu() {
   pressedKeys.clear();
+  playerMoveTarget = null;
+  activePointerId = null;
   clearActionFeedback();
   gameState.current = GAME_STATES.MENU;
   updateGameStatus();
@@ -705,6 +721,40 @@ window.geodeGame = {
   setBarrierActive
 };
 
+function performPrimaryAction() {
+  if (gameState.current === GAME_STATES.MENU) {
+    startGame();
+  } else if (gameState.current === GAME_STATES.LOSING) {
+    retryLevel();
+  } else if (gameState.current === GAME_STATES.WINNING) {
+    if (gameState.level < MAX_LEVELS) {
+      advanceLevel();
+    } else {
+      startGame();
+    }
+  }
+}
+
+function updatePlayerMoveTarget(event) {
+  const bounds = gameCanvas.getBoundingClientRect();
+  if (bounds.width <= 0 || bounds.height <= 0) {
+    return;
+  }
+
+  playerMoveTarget = {
+    x: Math.max(
+      player.radius,
+      Math.min(width - player.radius, (event.clientX - bounds.left) * width / bounds.width)
+    ),
+    y: Math.max(
+      player.radius,
+      Math.min(height - player.radius, (event.clientY - bounds.top) * height / bounds.height)
+    )
+  };
+}
+
+gameStateAction.addEventListener("click", performPrimaryAction);
+
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
 
@@ -713,18 +763,8 @@ window.addEventListener("keydown", (event) => {
   }
 
   if (key === "enter" && !event.repeat) {
-    if (gameState.current === GAME_STATES.MENU || gameState.current === GAME_STATES.LOSING) {
-      if (gameState.current === GAME_STATES.LOSING) {
-        retryLevel();
-      } else {
-        startGame();
-      }
-    } else if (gameState.current === GAME_STATES.WINNING) {
-      if (gameState.level < MAX_LEVELS) {
-        advanceLevel();
-      } else {
-        startGame();
-      }
+    if (event.target !== gameStateAction) {
+      performPrimaryAction();
     }
     return;
   }
@@ -748,12 +788,66 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
+gameCanvas.addEventListener("pointerdown", (event) => {
+  if (gameState.current !== GAME_STATES.PLAYING || event.button !== 0) {
+    return;
+  }
+
+  event.preventDefault();
+  activePointerId = event.pointerId;
+  gameCanvas.setPointerCapture(event.pointerId);
+  updatePlayerMoveTarget(event);
+});
+
+gameCanvas.addEventListener("pointermove", (event) => {
+  if (event.pointerId === activePointerId) {
+    updatePlayerMoveTarget(event);
+  }
+});
+
+gameCanvas.addEventListener("pointerup", (event) => {
+  if (event.pointerId === activePointerId) {
+    activePointerId = null;
+  }
+});
+
+gameCanvas.addEventListener("pointercancel", (event) => {
+  if (event.pointerId === activePointerId) {
+    activePointerId = null;
+    playerMoveTarget = null;
+  }
+});
+
+gameCanvas.addEventListener("wheel", (event) => {
+  if (gameState.current !== GAME_STATES.PLAYING) {
+    return;
+  }
+
+  event.preventDefault();
+  const spinDirection = Math.sign(event.deltaY);
+  if (spinDirection === 0) {
+    return;
+  }
+
+  gameObjects.centrifuge.angularVelocity = Math.max(
+    -maxSpinSpeed,
+    Math.min(maxSpinSpeed, gameObjects.centrifuge.angularVelocity + spinDirection * 0.9)
+  );
+  showActionFeedback(
+    `Drums spinning ${spinDirection > 0 ? ">" : "<"}`,
+    "spin",
+    "#92f2ff"
+  );
+}, { passive: false });
+
 window.addEventListener("keyup", (event) => {
   pressedKeys.delete(event.key.toLowerCase());
 });
 
 window.addEventListener("blur", () => {
   pressedKeys.clear();
+  playerMoveTarget = null;
+  activePointerId = null;
 });
 
 function getBarrierSegment(barrier, drum) {
@@ -810,11 +904,30 @@ function updatePlayerMovement(delta) {
     return;
   }
 
-  const horizontal = Number(pressedKeys.has("l")) - Number(pressedKeys.has("j"));
-  const vertical = Number(pressedKeys.has("k")) - Number(pressedKeys.has("i"));
+  let horizontal = Number(pressedKeys.has("l")) - Number(pressedKeys.has("j"));
+  let vertical = Number(pressedKeys.has("k")) - Number(pressedKeys.has("i"));
   player.previousX = player.x;
   player.previousY = player.y;
-  const magnitude = Math.hypot(horizontal, vertical);
+  let magnitude = Math.hypot(horizontal, vertical);
+  if (magnitude > 0) {
+    playerMoveTarget = null;
+  } else if (playerMoveTarget) {
+    const deltaX = playerMoveTarget.x - player.x;
+    const deltaY = playerMoveTarget.y - player.y;
+    const targetDistance = Math.hypot(deltaX, deltaY);
+    const maxDistance = player.speed * 60 * delta;
+    if (targetDistance <= maxDistance) {
+      player.x = playerMoveTarget.x;
+      player.y = playerMoveTarget.y;
+      playerMoveTarget = null;
+      return;
+    }
+
+    horizontal = deltaX / targetDistance;
+    vertical = deltaY / targetDistance;
+    magnitude = 1;
+  }
+
   if (magnitude === 0) {
     return;
   }

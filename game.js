@@ -986,6 +986,62 @@ function drawMachineOctagon(x, y, radius, fill, stroke, rotation = Math.PI / 8) 
   machineContext.stroke();
 }
 
+function drawMachineChassis(centerX, centerY, statusColor, pulse, spinning) {
+  const facets = [
+    [-172, -52], [-146, -78], [146, -78], [172, -52],
+    [172, 52], [146, 78], [-146, 78], [-172, 52]
+  ];
+
+  machineContext.save();
+  machineContext.beginPath();
+  facets.forEach(([offsetX, offsetY], index) => {
+    const x = centerX + offsetX;
+    const y = centerY + offsetY;
+    if (index === 0) {
+      machineContext.moveTo(x, y);
+    } else {
+      machineContext.lineTo(x, y);
+    }
+  });
+  machineContext.closePath();
+  machineContext.fillStyle = "rgba(10, 22, 36, 0.92)";
+  machineContext.fill();
+  machineContext.strokeStyle = "#58778c";
+  machineContext.lineWidth = 3;
+  machineContext.shadowColor = statusColor;
+  machineContext.shadowBlur = spinning ? 7 + pulse * 8 : 3;
+  machineContext.stroke();
+  machineContext.shadowBlur = 0;
+
+  machineContext.beginPath();
+  machineContext.moveTo(centerX - 155, centerY - 49);
+  machineContext.lineTo(centerX - 133, centerY - 68);
+  machineContext.lineTo(centerX + 133, centerY - 68);
+  machineContext.lineTo(centerX + 155, centerY - 49);
+  machineContext.moveTo(centerX - 155, centerY + 49);
+  machineContext.lineTo(centerX - 133, centerY + 68);
+  machineContext.lineTo(centerX + 133, centerY + 68);
+  machineContext.lineTo(centerX + 155, centerY + 49);
+  machineContext.strokeStyle = "rgba(154, 200, 215, 0.55)";
+  machineContext.lineWidth = 1;
+  machineContext.stroke();
+
+  [-1, 1].forEach((side) => {
+    const x = centerX + side * 155;
+    drawMachineOctagon(x, centerY, 9, "#142638", statusColor);
+    machineContext.beginPath();
+    machineContext.arc(x, centerY, 3, 0, Math.PI * 2);
+    machineContext.fillStyle = statusColor;
+    machineContext.globalAlpha = spinning ? 0.55 + pulse * 0.45 : 0.65;
+    machineContext.shadowColor = statusColor;
+    machineContext.shadowBlur = spinning ? 5 + pulse * 7 : 2;
+    machineContext.fill();
+    machineContext.globalAlpha = 1;
+    machineContext.shadowBlur = 0;
+  });
+  machineContext.restore();
+}
+
 function drawMachineNode(drum, collector, index, time, pulse, activeColor, spinning) {
   const { x, y, radius, rotation } = drum;
   const color = index === 0 ? "#70eaff" : "#b89aff";
@@ -1135,6 +1191,8 @@ function drawCentrifuge(time, delta) {
 
   const centerX = gameObjects.centrifuge.x;
   const centerY = gameObjects.centrifuge.y;
+
+  drawMachineChassis(centerX, centerY, statusColor, pulse, isSpinning);
 
   machineContext.save();
   machineContext.lineCap = "square";

@@ -58,7 +58,8 @@ kbd {
 }
 
 #cave-background,
-#centrifuge-machine {
+#centrifuge-machine,
+#ore-sprites {
   pointer-events: none;
 }
 

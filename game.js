@@ -4,10 +4,12 @@ const canvas = document.getElementById("cave-background");
 const canvasContext = canvas.getContext("2d");
 const machineCanvas = document.getElementById("centrifuge-machine");
 const machineContext = machineCanvas.getContext("2d");
+const oreCanvas = document.getElementById("ore-sprites");
+const oreContext = oreCanvas.getContext("2d");
 const backgroundBuffer = document.createElement("canvas");
 const backgroundContext = backgroundBuffer.getContext("2d");
 
-if (!context || !canvasContext || !machineContext || !backgroundContext) {
+if (!context || !canvasContext || !machineContext || !oreContext || !backgroundContext) {
   throw new Error("Unable to initialize the game canvases.");
 }
 
@@ -54,6 +56,97 @@ const gameObjects = {
   ores: []
 };
 
+const ORE_TYPES = Object.freeze({
+  iron: {
+    glow: "#a6c1d5",
+    dark: "#354b64",
+    light: "#d8e6ee",
+    edge: "#7189a2",
+    facet: "rgba(227, 242, 255, 0.68)",
+    shape: [[-1, -0.25], [-0.62, -0.9], [0.18, -1], [0.92, -0.48], [0.78, 0.55], [0.12, 1], [-0.84, 0.62]]
+  },
+  copper: {
+    glow: "#ff9b61",
+    dark: "#8d4936",
+    light: "#ffc18a",
+    edge: "#bd6644",
+    facet: "rgba(255, 220, 164, 0.65)",
+    shape: [[-1, -0.35], [-0.55, -0.95], [0.28, -0.82], [0.88, -0.42], [1, 0.3], [0.36, 0.94], [-0.58, 0.8], [-0.9, 0.2]]
+  },
+  quartz: {
+    glow: "#68f2ff",
+    dark: "#337c9c",
+    light: "#efffff",
+    edge: "#64c4e1",
+    facet: "rgba(165, 250, 255, 0.72)",
+    shape: [[0, -1], [0.65, -0.32], [0.55, 0.62], [0, 1], [-0.62, 0.28], [-0.48, -0.6]]
+  },
+  amethyst: {
+    glow: "#c184ff",
+    dark: "#62439e",
+    light: "#f0ddff",
+    edge: "#9b6bd3",
+    facet: "rgba(220, 183, 255, 0.7)",
+    shape: [[-0.8, -0.45], [-0.28, -0.95], [0.28, -0.72], [0.86, -0.12], [0.58, 0.76], [-0.18, 1], [-0.92, 0.32]]
+  },
+  gold: {
+    glow: "#ffe27a",
+    dark: "#94702c",
+    light: "#fff2ac",
+    edge: "#d6a83f",
+    facet: "rgba(255, 251, 192, 0.75)",
+    shape: [[-0.88, -0.5], [-0.28, -0.92], [0.42, -0.78], [1, -0.12], [0.72, 0.68], [0.05, 0.92], [-0.72, 0.6], [-1, 0.05]]
+  },
+  obsidian: {
+    glow: "#a28bff",
+    dark: "#302d53",
+    light: "#bcb2e8",
+    edge: "#68639d",
+    facet: "rgba(220, 214, 255, 0.68)",
+    shape: [[-0.92, -0.12], [-0.48, -0.82], [0.1, -1], [0.42, -0.35], [0.95, -0.1], [0.55, 0.88], [-0.22, 0.68], [-0.72, 0.95]]
+  }
+});
+
+function createOreCollection() {
+  const oreSeeds = [
+    ["iron", "left", -0.35, 13],
+    ["copper", "left", 1.65, 20],
+    ["quartz", "left", 3.5, 15],
+    ["gold", "left", 5.2, 22],
+    ["amethyst", "right", 0.45, 19],
+    ["obsidian", "right", 2.45, 14],
+    ["copper", "right", 4.15, 23],
+    ["quartz", "right", 5.6, 12]
+  ];
+
+  return oreSeeds.map(([type, drumId, angle, orbitRadius], index) => {
+    const drum = gameObjects.densityDrums.find((candidate) => candidate.id === drumId);
+    if (!drum) {
+      throw new Error(`Missing centrifuge drum "${drumId}" for ore initialization.`);
+    }
+
+    return {
+      id: `ore-${index + 1}`,
+      type,
+      drumId,
+      angle,
+      baseOrbitRadius: orbitRadius,
+      orbitRadius,
+      radius: 5 + (index % 3),
+      mass: 1 + (index % 4) * 0.5,
+      spinFactor: 0.9 + (index % 3) * 0.16,
+      x: drum.x + Math.cos(angle) * orbitRadius,
+      y: drum.y + Math.sin(angle) * orbitRadius,
+      previousX: drum.x + Math.cos(angle) * orbitRadius,
+      previousY: drum.y + Math.sin(angle) * orbitRadius,
+      velocityX: 0,
+      velocityY: 0
+    };
+  });
+}
+
+gameObjects.ores.push(...createOreCollection());
+
 function requireGameState(expectedState, action) {
   if (gameState.current !== expectedState) {
     throw new Error(`Cannot ${action} while the game is ${gameState.current}.`);
@@ -75,7 +168,7 @@ function startGame() {
   gameObjects.densityDrums.forEach((drum) => {
     drum.rotation = 0;
   });
-  gameObjects.ores.length = 0;
+  gameObjects.ores.splice(0, gameObjects.ores.length, ...createOreCollection());
   pressedKeys.clear();
   gameState.current = GAME_STATES.PLAYING;
 }
@@ -147,6 +240,107 @@ window.addEventListener("keyup", (event) => {
 window.addEventListener("blur", () => {
   pressedKeys.clear();
 });
+
+function updateOreMovement(delta) {
+  if (gameState.current !== GAME_STATES.PLAYING || delta <= 0) {
+    gameObjects.ores.forEach((ore) => {
+      ore.velocityX = 0;
+      ore.velocityY = 0;
+    });
+    return;
+  }
+
+  const drumsById = new Map(
+    gameObjects.densityDrums.map((drum, index) => [drum.id, { drum, index }])
+  );
+  const spin = gameObjects.centrifuge.angularVelocity;
+
+  gameObjects.ores.forEach((ore) => {
+    const drumEntry = drumsById.get(ore.drumId);
+    if (!drumEntry) {
+      throw new Error(`Missing centrifuge drum "${ore.drumId}" for ore "${ore.id}".`);
+    }
+
+    const { drum, index } = drumEntry;
+    const drumSpin = spin * (index === 0 ? 1 : -1);
+    const targetRadius = Math.min(
+      ore.baseOrbitRadius + Math.min((drumSpin * drumSpin * 0.35) / ore.mass, 7),
+      drum.radius - ore.radius - 14
+    );
+    const radiusEase = 1 - Math.exp(-5 * delta);
+
+    ore.previousX = ore.x;
+    ore.previousY = ore.y;
+    ore.angle += drumSpin * ore.spinFactor * delta;
+    ore.orbitRadius += (targetRadius - ore.orbitRadius) * radiusEase;
+    ore.x = drum.x + Math.cos(ore.angle) * ore.orbitRadius;
+    ore.y = drum.y + Math.sin(ore.angle) * ore.orbitRadius;
+    ore.velocityX = (ore.x - ore.previousX) / delta;
+    ore.velocityY = (ore.y - ore.previousY) / delta;
+  });
+}
+
+function drawOreSprite(ore, time) {
+  const appearance = ORE_TYPES[ore.type];
+  const radius = ore.radius;
+  const x = Math.round(ore.x);
+  const y = Math.round(ore.y);
+
+  oreContext.save();
+  oreContext.translate(x, y);
+  oreContext.rotate(ore.angle * 0.12);
+  oreContext.beginPath();
+  appearance.shape.forEach(([pointX, pointY], index) => {
+    const drawX = pointX * radius;
+    const drawY = pointY * radius;
+    if (index === 0) {
+      oreContext.moveTo(drawX, drawY);
+    } else {
+      oreContext.lineTo(drawX, drawY);
+    }
+  });
+  oreContext.closePath();
+
+  const pulse = (Math.sin(time * 2 + ore.angle) + 1) / 2;
+  oreContext.shadowColor = appearance.glow;
+  oreContext.shadowBlur = 4 + pulse * 4;
+  const fill = oreContext.createLinearGradient(-radius, -radius, radius, radius);
+  fill.addColorStop(0, appearance.light);
+  fill.addColorStop(0.52, appearance.edge);
+  fill.addColorStop(1, appearance.dark);
+  oreContext.fillStyle = fill;
+  oreContext.fill();
+  oreContext.shadowBlur = 0;
+  oreContext.strokeStyle = appearance.light;
+  oreContext.lineWidth = 1;
+  oreContext.stroke();
+
+  oreContext.beginPath();
+  oreContext.moveTo(0, 0);
+  oreContext.lineTo(appearance.shape[0][0] * radius, appearance.shape[0][1] * radius);
+  oreContext.lineTo(appearance.shape[1][0] * radius, appearance.shape[1][1] * radius);
+  oreContext.lineTo(appearance.shape[2][0] * radius, appearance.shape[2][1] * radius);
+  oreContext.closePath();
+  oreContext.fillStyle = appearance.facet;
+  oreContext.fill();
+
+  oreContext.fillStyle = "#ffffff";
+  oreContext.globalAlpha = 0.8;
+  oreContext.fillRect(-radius * 0.22, -radius * 0.5, 2, 2);
+  oreContext.restore();
+}
+
+function drawOres(time) {
+  if (oreCanvas.width !== gameCanvas.width || oreCanvas.height !== gameCanvas.height) {
+    oreCanvas.width = gameCanvas.width;
+    oreCanvas.height = gameCanvas.height;
+  }
+
+  oreContext.setTransform(oreCanvas.width / width, 0, 0, oreCanvas.height / height, 0, 0);
+  oreContext.clearRect(0, 0, width, height);
+  oreContext.imageSmoothingEnabled = false;
+  gameObjects.ores.forEach((ore) => drawOreSprite(ore, time));
+}
 
 function resizeBackgroundBuffer() {
   const bufferWidth = Math.max(1, Math.round(gameCanvas.width * pixelScale));
@@ -633,6 +827,8 @@ function renderCave(timestamp) {
   canvasContext.clearRect(0, 0, canvas.width, canvas.height);
   canvasContext.drawImage(backgroundBuffer, 0, 0, canvas.width, canvas.height);
   drawCentrifuge(time, delta);
+  updateOreMovement(delta);
+  drawOres(time);
 
   if (!reducedMotion) {
     animationTime = time;

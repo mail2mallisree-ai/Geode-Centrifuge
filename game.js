@@ -1,18 +1,37 @@
-const canvas = document.getElementById("game-canvas");
-const context = canvas.getContext("2d");
+const gameCanvas = document.getElementById("game-canvas");
+const gameContext = gameCanvas.getContext("2d");
+const canvas = document.getElementById("cave-background");
+const canvasContext = canvas.getContext("2d");
+const backgroundBuffer = document.createElement("canvas");
+const context = backgroundBuffer.getContext("2d");
 
-if (!context) {
-  throw new Error("Unable to initialize the game canvas.");
+if (!gameContext || !canvasContext || !context) {
+  throw new Error("Unable to initialize the game canvases.");
 }
 
-const width = canvas.width;
-const height = canvas.height;
+const width = gameCanvas.width;
+const height = gameCanvas.height;
+const pixelScale = 0.5;
+let animationTime = 0;
 
-function drawCrystal(x, y, crystalWidth, crystalHeight, pointsDown, colors) {
+function resizeBackgroundBuffer() {
+  const bufferWidth = Math.max(1, Math.round(gameCanvas.width * pixelScale));
+  const bufferHeight = Math.max(1, Math.round(gameCanvas.height * pixelScale));
+
+  if (backgroundBuffer.width !== bufferWidth || backgroundBuffer.height !== bufferHeight) {
+    backgroundBuffer.width = bufferWidth;
+    backgroundBuffer.height = bufferHeight;
+  }
+
+  context.setTransform(bufferWidth / width, 0, 0, bufferHeight / height, 0, 0);
+}
+
+function drawCrystal(x, y, crystalWidth, crystalHeight, pointsDown, colors, time) {
   const halfWidth = crystalWidth / 2;
   const shoulderY = pointsDown ? y + crystalHeight * 0.72 : y + crystalHeight * 0.28;
   const tipY = pointsDown ? y + crystalHeight : y;
   const baseY = pointsDown ? y : y + crystalHeight;
+  const pulse = (Math.sin(time * 1.4 + x * 0.027 + y * 0.011) + 1) / 2;
 
   context.save();
   context.beginPath();
@@ -32,16 +51,18 @@ function drawCrystal(x, y, crystalWidth, crystalHeight, pointsDown, colors) {
   context.closePath();
 
   context.shadowColor = colors.glow;
-  context.shadowBlur = 22;
+  context.shadowBlur = 7 + pulse * 5;
   const fill = context.createLinearGradient(x - halfWidth, 0, x + halfWidth, 0);
   fill.addColorStop(0, colors.shadow);
   fill.addColorStop(0.48, colors.light);
   fill.addColorStop(1, colors.edge);
   context.fillStyle = fill;
+  context.globalAlpha = 0.88 + pulse * 0.12;
   context.fill();
+  context.globalAlpha = 1;
   context.shadowBlur = 0;
   context.strokeStyle = colors.outline;
-  context.lineWidth = 1.5;
+  context.lineWidth = 2;
   context.stroke();
 
   context.beginPath();
@@ -90,7 +111,25 @@ function drawRockWall(pathPoints, fillColors, gradientStart, gradientEnd) {
   context.stroke();
 }
 
-function drawCave() {
+function drawRockDetails() {
+  const details = [
+    [18, 182, 18, 5], [37, 187, 9, 3], [24, 345, 14, 4], [44, 350, 8, 3],
+    [754, 166, 17, 5], [738, 171, 8, 3], [752, 384, 14, 4], [731, 390, 9, 3],
+    [203, 24, 17, 4], [222, 29, 9, 3], [576, 26, 18, 4], [558, 32, 9, 3],
+    [217, 568, 16, 4], [237, 563, 9, 3], [579, 566, 17, 4], [560, 560, 8, 3]
+  ];
+
+  context.save();
+  details.forEach(([x, y, detailWidth, detailHeight], index) => {
+    context.fillStyle = index % 2 === 0
+      ? "rgba(108, 153, 170, 0.28)"
+      : "rgba(6, 14, 26, 0.38)";
+    context.fillRect(x, y, detailWidth, detailHeight);
+  });
+  context.restore();
+}
+
+function drawCave(time) {
   const backdrop = context.createRadialGradient(400, 290, 40, 400, 290, 500);
   backdrop.addColorStop(0, "#183a50");
   backdrop.addColorStop(0.48, "#10283b");
@@ -99,7 +138,8 @@ function drawCave() {
   context.fillRect(0, 0, width, height);
 
   const ambientLight = context.createRadialGradient(400, 300, 10, 400, 300, 300);
-  ambientLight.addColorStop(0, "rgba(69, 189, 210, 0.14)");
+  const ambientPulse = 0.12 + Math.sin(time * 0.7) * 0.025;
+  ambientLight.addColorStop(0, `rgba(69, 189, 210, ${ambientPulse})`);
   ambientLight.addColorStop(1, "rgba(24, 76, 105, 0)");
   context.fillStyle = ambientLight;
   context.fillRect(0, 0, width, height);
@@ -159,6 +199,7 @@ function drawCave() {
     context.stroke();
   });
   context.restore();
+  drawRockDetails();
 
   const quartz = {
     glow: "rgba(92, 238, 255, 0.85)",
@@ -187,6 +228,15 @@ function drawCave() {
     facet: "rgba(238, 163, 211, 0.52)",
     highlight: "#fff6fb"
   };
+  const violet = {
+    glow: "rgba(155, 117, 255, 0.78)",
+    shadow: "#5043a2",
+    light: "#e5dcff",
+    edge: "#7669db",
+    outline: "rgba(199, 193, 255, 0.9)",
+    facet: "rgba(141, 130, 236, 0.56)",
+    highlight: "#f6f2ff"
+  };
 
   [
     [150, 106, 52, 91, true, quartz],
@@ -204,16 +254,16 @@ function drawCave() {
     [445, 474, 30, 66, false, amethyst],
     [526, 478, 52, 96, false, quartz],
     [604, 485, 34, 72, false, roseQuartz],
-    [670, 492, 48, 86, false, amethyst],
+    [670, 492, 48, 86, false, violet],
     [103, 277, 36, 77, false, quartz],
-    [696, 302, 40, 84, true, quartz]
-  ].forEach((crystal) => drawCrystal(...crystal));
+    [696, 302, 40, 84, true, violet]
+  ].forEach((crystal) => drawCrystal(...crystal, time));
 
   context.save();
   const sparkles = [
-    [248, 224, 2], [314, 195, 1.5], [390, 231, 2], [476, 207, 1.5],
-    [560, 245, 2], [226, 322, 1.5], [300, 372, 2], [399, 338, 1.5],
-    [486, 377, 2], [574, 327, 1.5], [355, 278, 1], [451, 294, 1]
+    [225, 238, 2], [289, 208, 1.5], [523, 225, 2], [574, 261, 1.5],
+    [211, 344, 1.5], [280, 371, 2], [524, 361, 1.5], [595, 334, 2],
+    [345, 250, 1], [465, 284, 1]
   ];
   sparkles.forEach(([x, y, radius], index) => {
     context.beginPath();
@@ -232,4 +282,18 @@ function drawCave() {
   context.fillRect(0, 0, width, height);
 }
 
-drawCave();
+function renderCave(timestamp) {
+  animationTime = timestamp / 1000;
+  resizeBackgroundBuffer();
+  drawCave(animationTime);
+
+  canvasContext.imageSmoothingEnabled = false;
+  canvasContext.clearRect(0, 0, canvas.width, canvas.height);
+  canvasContext.drawImage(backgroundBuffer, 0, 0, canvas.width, canvas.height);
+
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    window.requestAnimationFrame(renderCave);
+  }
+}
+
+renderCave(0);

@@ -1045,6 +1045,8 @@ function updatePlayerShardCollision(delta) {
   player.invulnerabilityTime = SHARD_INVULNERABILITY_TIME;
   player.x = gameObjects.centrifuge.x;
   player.y = gameObjects.centrifuge.y;
+  playerMoveTarget = null;
+  activePointerId = null;
   ["i", "j", "k", "l"].forEach((key) => pressedKeys.delete(key));
   player.speed = player.baseSpeed;
   player.barrierEffect = "none";
@@ -1388,6 +1390,26 @@ function drawPlayer(time) {
   };
   const color = player.invulnerabilityTime > 0 ? "#ff6378" : colors[player.barrierEffect];
   const pulse = (Math.sin(time * 5) + 1) / 2;
+
+  if (playerMoveTarget) {
+    oreContext.save();
+    oreContext.translate(Math.round(playerMoveTarget.x), Math.round(playerMoveTarget.y));
+    oreContext.globalAlpha = 0.55 + pulse * 0.35;
+    oreContext.strokeStyle = "#92f2ff";
+    oreContext.lineWidth = 1;
+    oreContext.setLineDash([2, 3]);
+    oreContext.beginPath();
+    oreContext.arc(0, 0, 8, 0, Math.PI * 2);
+    oreContext.stroke();
+    oreContext.setLineDash([]);
+    oreContext.beginPath();
+    oreContext.moveTo(-3, 0);
+    oreContext.lineTo(3, 0);
+    oreContext.moveTo(0, -3);
+    oreContext.lineTo(0, 3);
+    oreContext.stroke();
+    oreContext.restore();
+  }
 
   oreContext.save();
   oreContext.translate(Math.round(player.x), Math.round(player.y));

@@ -103,6 +103,35 @@ h1 {
   display: none;
 }
 
+.restart-button {
+  position: absolute;
+  z-index: 3;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid #53677d;
+  border-radius: 0.3rem;
+  background: rgba(17, 29, 43, 0.92);
+  color: #e6f4ff;
+  font: inherit;
+  font-size: clamp(0.58rem, 1.5vh, 0.72rem);
+  cursor: pointer;
+}
+
+.restart-button:hover {
+  border-color: #92f2ff;
+  color: #92f2ff;
+}
+
+.restart-button:focus-visible {
+  outline: 2px solid #f3f5f8;
+  outline-offset: 2px;
+}
+
+.restart-button[hidden] {
+  display: none;
+}
+
 @keyframes feedback-in {
   from {
     opacity: 0;

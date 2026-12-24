@@ -16,6 +16,7 @@ const gameStateTitle = document.getElementById("game-state-title");
 const gameStateMessage = document.getElementById("game-state-message");
 const gameStateAction = document.getElementById("game-state-action");
 const actionFeedback = document.getElementById("action-feedback");
+const restartButton = document.getElementById("restart-button");
 const levelStatus = document.getElementById("level-status");
 const oreTypeLegend = document.getElementById("ore-type-legend");
 const barrierStatusLabel = document.getElementById("barrier-status");
@@ -29,7 +30,7 @@ const backgroundContext = backgroundBuffer.getContext("2d");
 if (!context || !canvasContext || !machineContext || !oreContext || !collectionCount ||
     !collectionMeter || !collectionLog || !playerHealthCount || !playerHealthMeter ||
     !gameStatePanel || !gameStateTitle ||
-    !gameStateMessage || !gameStateAction || !actionFeedback || !levelStatus ||
+    !gameStateMessage || !gameStateAction || !actionFeedback || !restartButton || !levelStatus ||
     !oreTypeLegend || !barrierStatusLabel ||
     !barrierPhaseLabel || !barrierPhaseMeter || !introControls || !advancedControls ||
     !backgroundContext) {
@@ -423,7 +424,7 @@ function updateGameStatus() {
     [GAME_STATES.MENU]: ["Geode Centrifuge", "Press Enter to start"],
     [GAME_STATES.PLAYING]: ["Playing", "Collect every ore to complete the level"],
     [GAME_STATES.WINNING]: ["Level complete!", "Press Enter to continue"],
-    [GAME_STATES.LOSING]: ["Game over", "Press Enter to try again"]
+    [GAME_STATES.LOSING]: ["Game over", "Press Enter to retry this level, or R to restart the campaign"]
   };
   const [defaultTitle, defaultMessage] = stateMessages[gameState.current];
   const introductoryMenu = gameState.current === GAME_STATES.MENU && gameState.level === 1;
@@ -435,7 +436,7 @@ function updateGameStatus() {
       ? "Level 1 · Introductory centrifuge"
       : defaultTitle;
   const message = campaignComplete
-    ? "You cleared both levels. Press Enter to start a new run."
+    ? "You cleared both levels. Press Enter or R to replay."
     : introductoryMenu
       ? "Press Enter to begin. Spin both drums and collect all 8 ores in the outer rings."
       : gameState.current === GAME_STATES.MENU && gameState.level >= 2
@@ -449,6 +450,7 @@ function updateGameStatus() {
   gameStateTitle.textContent = title;
   gameStateMessage.textContent = message;
   gameStatePanel.hidden = gameState.current === GAME_STATES.PLAYING;
+  restartButton.hidden = gameState.current !== GAME_STATES.PLAYING;
   const actionLabels = {
     [GAME_STATES.MENU]: gameState.level >= 2 ? "Start new run" : "Start Level 1",
     [GAME_STATES.PLAYING]: "",
@@ -660,6 +662,10 @@ function startGame() {
     throw new Error("Cannot start a new game while a game is already in progress.");
   }
 
+  restartRun();
+}
+
+function restartRun() {
   gameState.level = 1;
   gameState.levelsCompleted = 0;
   resetCurrentLevel();
@@ -695,6 +701,8 @@ function loseGame() {
   requireGameState(GAME_STATES.PLAYING, "lose the game");
   gameState.current = GAME_STATES.LOSING;
   pressedKeys.clear();
+  playerMoveTarget = null;
+  activePointerId = null;
   updateGameStatus();
 }
 
@@ -716,6 +724,7 @@ window.geodeGame = {
   completeLevel,
   advanceLevel,
   lose: loseGame,
+  restart: restartRun,
   returnToMenu,
   toggleBarrier,
   setBarrierActive
@@ -754,6 +763,7 @@ function updatePlayerMoveTarget(event) {
 }
 
 gameStateAction.addEventListener("click", performPrimaryAction);
+restartButton.addEventListener("click", restartRun);
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
@@ -766,6 +776,12 @@ window.addEventListener("keydown", (event) => {
     if (event.target !== gameStateAction) {
       performPrimaryAction();
     }
+    return;
+  }
+
+  if (key === "r" && !event.repeat) {
+    event.preventDefault();
+    restartRun();
     return;
   }
 

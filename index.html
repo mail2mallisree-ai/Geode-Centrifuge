@@ -23,6 +23,9 @@
           <button class="game-state-action" id="game-state-action" type="button">Start Level 1</button>
         </div>
         <div class="action-feedback" id="action-feedback" role="status" aria-live="polite" hidden></div>
+        <button class="restart-button" id="restart-button" type="button" aria-label="Restart the campaign" hidden>
+          Restart (R)
+        </button>
       </div>
       <p class="collection-progress" role="status" aria-live="polite">
         <span>Ore collected</span>
@@ -46,14 +49,14 @@
       </div>
       <p class="controls-hint" id="controls-hint">
         <span id="intro-controls">
-          <kbd>Enter</kbd> start &middot;
-          Spin with <kbd>&larr;</kbd>/<kbd>&rarr;</kbd>, <kbd>A</kbd>/<kbd>D</kbd>, or mouse wheel &middot;
-          Move with <kbd>I</kbd>/<kbd>J</kbd>/<kbd>K</kbd>/<kbd>L</kbd> or click/tap &middot; collect 8 ores
+          <kbd>Enter</kbd> start &middot; <kbd>R</kbd> restart &middot;
+          Spin: arrows/<kbd>A</kbd>/<kbd>D</kbd> or wheel &middot;
+          Move: <kbd>I</kbd>/<kbd>J</kbd>/<kbd>K</kbd>/<kbd>L</kbd> or click/tap &middot; collect 8
         </span>
         <span id="advanced-controls" hidden>
-          Spin 3 nodes with <kbd>&larr;</kbd>/<kbd>&rarr;</kbd>, <kbd>A</kbd>/<kbd>D</kbd>, or mouse wheel &middot;
-          Move/dodge with <kbd>I</kbd>/<kbd>J</kbd>/<kbd>K</kbd>/<kbd>L</kbd> or click/tap &middot;
-          <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> barriers &middot; <kbd>Esc</kbd> menu
+          Spin 3 nodes: arrows/<kbd>A</kbd>/<kbd>D</kbd>/wheel &middot;
+          Move: <kbd>I</kbd>/<kbd>J</kbd>/<kbd>K</kbd>/<kbd>L</kbd> or click/tap &middot;
+          <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> barriers &middot; <kbd>R</kbd> restart &middot; <kbd>Esc</kbd> menu
         </span>
       </p>
     </main>

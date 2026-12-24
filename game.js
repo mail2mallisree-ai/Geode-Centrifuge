@@ -70,13 +70,31 @@ const gameObjects = {
     { id: "right", x: width * 0.64, y: height / 2, radius: 48, rotation: 0 }
   ],
   barriers: [
-    { id: "red", label: "Red", color: "#ff6378", effect: "block", angle: 0, innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE, interaction: "idle", lastInteraction: "none" },
-    { id: "amber", label: "Amber", color: "#ffc763", effect: "slow", angle: (Math.PI * 2) / 3, innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE, interaction: "idle", lastInteraction: "none" },
-    { id: "cyan", label: "Cyan", color: "#62edff", effect: "pass", angle: (Math.PI * 4) / 3, innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE, interaction: "idle", lastInteraction: "none" }
+    {
+      id: "red", label: "Red", color: "#ff6378", effect: "block", angle: 0,
+      innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE,
+      interaction: "idle", lastInteraction: "none"
+    },
+    {
+      id: "amber", label: "Amber", color: "#ffc763", effect: "slow", angle: (Math.PI * 2) / 3,
+      innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE,
+      interaction: "idle", lastInteraction: "none"
+    },
+    {
+      id: "cyan", label: "Cyan", color: "#62edff", effect: "pass", angle: (Math.PI * 4) / 3,
+      innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE,
+      interaction: "idle", lastInteraction: "none"
+    }
   ],
   collectors: [
-    { id: "left-collector", name: "Left", drumId: "left", x: width * 0.36, y: height / 2, innerRadius: 38, outerRadius: 44, collectedOres: [] },
-    { id: "right-collector", name: "Right", drumId: "right", x: width * 0.64, y: height / 2, innerRadius: 38, outerRadius: 44, collectedOres: [] }
+    {
+      id: "left-collector", name: "Left", drumId: "left",
+      x: width * 0.36, y: height / 2, innerRadius: 38, outerRadius: 44, collectedOres: []
+    },
+    {
+      id: "right-collector", name: "Right", drumId: "right",
+      x: width * 0.64, y: height / 2, innerRadius: 38, outerRadius: 44, collectedOres: []
+    }
   ],
   ores: [],
   collectedOres: []
@@ -344,7 +362,7 @@ window.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (["1", "2", "3"].includes(key)) {
+  if (["1", "2", "3"].includes(key) && !event.repeat) {
     toggleBarrier(gameObjects.barriers[Number(key) - 1].id);
     return;
   }

@@ -686,6 +686,7 @@ function loseGame() {
 
 function returnToMenu() {
   pressedKeys.clear();
+  clearActionFeedback();
   gameState.current = GAME_STATES.MENU;
   updateGameStatus();
 }

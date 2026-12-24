@@ -315,7 +315,8 @@ function updateGameStatus() {
   gameStateTitle.textContent = title;
   gameStateMessage.textContent = message;
   gameStatePanel.hidden = gameState.current === GAME_STATES.PLAYING;
-  levelStatus.textContent = `Level ${gameState.level} · ${gameState.levelsCompleted} completed`;
+  const shardStatus = gameState.level >= 2 ? "shards active" : "shards dormant";
+  levelStatus.textContent = `Level ${gameState.level} · ${gameState.levelsCompleted} completed · ${shardStatus}`;
   updateBarrierPhaseDisplay();
 }
 

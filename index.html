@@ -18,9 +18,14 @@
           Your browser does not support HTML Canvas.
         </canvas>
       </div>
+      <p class="collection-progress" role="status" aria-live="polite">
+        <span>Ore collected</span>
+        <strong id="collection-count">0 / 8</strong>
+        <progress id="collection-meter" max="8" value="0" aria-label="Ore collection progress"></progress>
+      </p>
       <p class="controls-hint">
         <kbd>Enter</kbd> start/continue &middot;
-        Hold <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> or <kbd>A</kbd>/<kbd>D</kbd> to spin &middot;
+        Hold <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> or <kbd>A</kbd>/<kbd>D</kbd> to separate and collect &middot;
         <kbd>Esc</kbd> menu
       </p>
     </main>

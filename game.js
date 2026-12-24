@@ -1,11 +1,11 @@
 const gameCanvas = document.getElementById("game-canvas");
-const gameContext = gameCanvas.getContext("2d");
+const context = gameCanvas.getContext("2d");
 const canvas = document.getElementById("cave-background");
 const canvasContext = canvas.getContext("2d");
 const backgroundBuffer = document.createElement("canvas");
-const context = backgroundBuffer.getContext("2d");
+const backgroundContext = backgroundBuffer.getContext("2d");
 
-if (!gameContext || !canvasContext || !context) {
+if (!context || !canvasContext || !backgroundContext) {
   throw new Error("Unable to initialize the game canvases.");
 }
 
@@ -18,12 +18,17 @@ function resizeBackgroundBuffer() {
   const bufferWidth = Math.max(1, Math.round(gameCanvas.width * pixelScale));
   const bufferHeight = Math.max(1, Math.round(gameCanvas.height * pixelScale));
 
+  if (canvas.width !== gameCanvas.width || canvas.height !== gameCanvas.height) {
+    canvas.width = gameCanvas.width;
+    canvas.height = gameCanvas.height;
+  }
+
   if (backgroundBuffer.width !== bufferWidth || backgroundBuffer.height !== bufferHeight) {
     backgroundBuffer.width = bufferWidth;
     backgroundBuffer.height = bufferHeight;
   }
 
-  context.setTransform(bufferWidth / width, 0, 0, bufferHeight / height, 0, 0);
+  backgroundContext.setTransform(bufferWidth / width, 0, 0, bufferHeight / height, 0, 0);
 }
 
 function drawCrystal(x, y, crystalWidth, crystalHeight, pointsDown, colors, time) {
@@ -33,82 +38,82 @@ function drawCrystal(x, y, crystalWidth, crystalHeight, pointsDown, colors, time
   const baseY = pointsDown ? y : y + crystalHeight;
   const pulse = (Math.sin(time * 1.4 + x * 0.027 + y * 0.011) + 1) / 2;
 
-  context.save();
-  context.beginPath();
+  backgroundContext.save();
+  backgroundContext.beginPath();
   if (pointsDown) {
-    context.moveTo(x - halfWidth, baseY);
-    context.lineTo(x - crystalWidth * 0.32, shoulderY);
-    context.lineTo(x, tipY);
-    context.lineTo(x + crystalWidth * 0.34, shoulderY);
-    context.lineTo(x + halfWidth, baseY);
+    backgroundContext.moveTo(x - halfWidth, baseY);
+    backgroundContext.lineTo(x - crystalWidth * 0.32, shoulderY);
+    backgroundContext.lineTo(x, tipY);
+    backgroundContext.lineTo(x + crystalWidth * 0.34, shoulderY);
+    backgroundContext.lineTo(x + halfWidth, baseY);
   } else {
-    context.moveTo(x - halfWidth, baseY);
-    context.lineTo(x - crystalWidth * 0.34, shoulderY);
-    context.lineTo(x, tipY);
-    context.lineTo(x + crystalWidth * 0.32, shoulderY);
-    context.lineTo(x + halfWidth, baseY);
+    backgroundContext.moveTo(x - halfWidth, baseY);
+    backgroundContext.lineTo(x - crystalWidth * 0.34, shoulderY);
+    backgroundContext.lineTo(x, tipY);
+    backgroundContext.lineTo(x + crystalWidth * 0.32, shoulderY);
+    backgroundContext.lineTo(x + halfWidth, baseY);
   }
-  context.closePath();
+  backgroundContext.closePath();
 
-  context.shadowColor = colors.glow;
-  context.shadowBlur = 7 + pulse * 5;
-  const fill = context.createLinearGradient(x - halfWidth, 0, x + halfWidth, 0);
+  backgroundContext.shadowColor = colors.glow;
+  backgroundContext.shadowBlur = 7 + pulse * 5;
+  const fill = backgroundContext.createLinearGradient(x - halfWidth, 0, x + halfWidth, 0);
   fill.addColorStop(0, colors.shadow);
   fill.addColorStop(0.48, colors.light);
   fill.addColorStop(1, colors.edge);
-  context.fillStyle = fill;
-  context.globalAlpha = 0.88 + pulse * 0.12;
-  context.fill();
-  context.globalAlpha = 1;
-  context.shadowBlur = 0;
-  context.strokeStyle = colors.outline;
-  context.lineWidth = 2;
-  context.stroke();
+  backgroundContext.fillStyle = fill;
+  backgroundContext.globalAlpha = 0.88 + pulse * 0.12;
+  backgroundContext.fill();
+  backgroundContext.globalAlpha = 1;
+  backgroundContext.shadowBlur = 0;
+  backgroundContext.strokeStyle = colors.outline;
+  backgroundContext.lineWidth = 2;
+  backgroundContext.stroke();
 
-  context.beginPath();
+  backgroundContext.beginPath();
   if (pointsDown) {
-    context.moveTo(x - halfWidth, baseY);
-    context.lineTo(x, shoulderY);
-    context.lineTo(x, tipY);
-    context.lineTo(x + crystalWidth * 0.12, shoulderY);
-    context.lineTo(x + halfWidth, baseY);
+    backgroundContext.moveTo(x - halfWidth, baseY);
+    backgroundContext.lineTo(x, shoulderY);
+    backgroundContext.lineTo(x, tipY);
+    backgroundContext.lineTo(x + crystalWidth * 0.12, shoulderY);
+    backgroundContext.lineTo(x + halfWidth, baseY);
   } else {
-    context.moveTo(x - halfWidth, baseY);
-    context.lineTo(x, shoulderY);
-    context.lineTo(x, tipY);
-    context.lineTo(x + crystalWidth * 0.12, shoulderY);
-    context.lineTo(x + halfWidth, baseY);
+    backgroundContext.moveTo(x - halfWidth, baseY);
+    backgroundContext.lineTo(x, shoulderY);
+    backgroundContext.lineTo(x, tipY);
+    backgroundContext.lineTo(x + crystalWidth * 0.12, shoulderY);
+    backgroundContext.lineTo(x + halfWidth, baseY);
   }
-  context.closePath();
-  context.fillStyle = colors.facet;
-  context.fill();
+  backgroundContext.closePath();
+  backgroundContext.fillStyle = colors.facet;
+  backgroundContext.fill();
 
-  context.beginPath();
-  context.moveTo(x, tipY);
-  context.lineTo(x, shoulderY);
-  context.strokeStyle = colors.highlight;
-  context.globalAlpha = 0.8;
-  context.lineWidth = 1;
-  context.stroke();
-  context.restore();
+  backgroundContext.beginPath();
+  backgroundContext.moveTo(x, tipY);
+  backgroundContext.lineTo(x, shoulderY);
+  backgroundContext.strokeStyle = colors.highlight;
+  backgroundContext.globalAlpha = 0.8;
+  backgroundContext.lineWidth = 1;
+  backgroundContext.stroke();
+  backgroundContext.restore();
 }
 
 function drawRockWall(pathPoints, fillColors, gradientStart, gradientEnd) {
-  context.beginPath();
-  context.moveTo(pathPoints[0][0], pathPoints[0][1]);
+  backgroundContext.beginPath();
+  backgroundContext.moveTo(pathPoints[0][0], pathPoints[0][1]);
   for (let i = 1; i < pathPoints.length; i += 1) {
-    context.lineTo(pathPoints[i][0], pathPoints[i][1]);
+    backgroundContext.lineTo(pathPoints[i][0], pathPoints[i][1]);
   }
-  context.closePath();
+  backgroundContext.closePath();
 
-  const fill = context.createLinearGradient(0, gradientStart, 0, gradientEnd);
+  const fill = backgroundContext.createLinearGradient(0, gradientStart, 0, gradientEnd);
   fill.addColorStop(0, fillColors[0]);
   fill.addColorStop(1, fillColors[1]);
-  context.fillStyle = fill;
-  context.fill();
-  context.strokeStyle = "rgba(102, 151, 177, 0.28)";
-  context.lineWidth = 2;
-  context.stroke();
+  backgroundContext.fillStyle = fill;
+  backgroundContext.fill();
+  backgroundContext.strokeStyle = "rgba(102, 151, 177, 0.28)";
+  backgroundContext.lineWidth = 2;
+  backgroundContext.stroke();
 }
 
 function drawRockDetails() {
@@ -119,30 +124,30 @@ function drawRockDetails() {
     [217, 568, 16, 4], [237, 563, 9, 3], [579, 566, 17, 4], [560, 560, 8, 3]
   ];
 
-  context.save();
+  backgroundContext.save();
   details.forEach(([x, y, detailWidth, detailHeight], index) => {
-    context.fillStyle = index % 2 === 0
+    backgroundContext.fillStyle = index % 2 === 0
       ? "rgba(108, 153, 170, 0.28)"
       : "rgba(6, 14, 26, 0.38)";
-    context.fillRect(x, y, detailWidth, detailHeight);
+    backgroundContext.fillRect(x, y, detailWidth, detailHeight);
   });
-  context.restore();
+  backgroundContext.restore();
 }
 
 function drawCave(time) {
-  const backdrop = context.createRadialGradient(400, 290, 40, 400, 290, 500);
+  const backdrop = backgroundContext.createRadialGradient(400, 290, 40, 400, 290, 500);
   backdrop.addColorStop(0, "#183a50");
   backdrop.addColorStop(0.48, "#10283b");
   backdrop.addColorStop(1, "#080d18");
-  context.fillStyle = backdrop;
-  context.fillRect(0, 0, width, height);
+  backgroundContext.fillStyle = backdrop;
+  backgroundContext.fillRect(0, 0, width, height);
 
-  const ambientLight = context.createRadialGradient(400, 300, 10, 400, 300, 300);
+  const ambientLight = backgroundContext.createRadialGradient(400, 300, 10, 400, 300, 300);
   const ambientPulse = 0.12 + Math.sin(time * 0.7) * 0.025;
   ambientLight.addColorStop(0, `rgba(69, 189, 210, ${ambientPulse})`);
   ambientLight.addColorStop(1, "rgba(24, 76, 105, 0)");
-  context.fillStyle = ambientLight;
-  context.fillRect(0, 0, width, height);
+  backgroundContext.fillStyle = ambientLight;
+  backgroundContext.fillRect(0, 0, width, height);
 
   const topWall = [
     [0, 0], [800, 0], [800, 80], [770, 98], [742, 92], [710, 122],
@@ -177,9 +182,9 @@ function drawCave(time) {
     ["#293d4b", "#101827"], 0, 600
   );
 
-  context.save();
-  context.lineWidth = 1;
-  context.strokeStyle = "rgba(141, 171, 183, 0.16)";
+  backgroundContext.save();
+  backgroundContext.lineWidth = 1;
+  backgroundContext.strokeStyle = "rgba(141, 171, 183, 0.16)";
   [
     [[12, 72], [52, 83], [73, 110]],
     [[31, 218], [72, 231], [97, 255]],
@@ -192,13 +197,13 @@ function drawCave(time) {
     [[235, 576], [261, 552], [286, 550]],
     [[549, 570], [530, 545], [500, 537]]
   ].forEach((crack) => {
-    context.beginPath();
-    context.moveTo(crack[0][0], crack[0][1]);
-    context.lineTo(crack[1][0], crack[1][1]);
-    context.lineTo(crack[2][0], crack[2][1]);
-    context.stroke();
+    backgroundContext.beginPath();
+    backgroundContext.moveTo(crack[0][0], crack[0][1]);
+    backgroundContext.lineTo(crack[1][0], crack[1][1]);
+    backgroundContext.lineTo(crack[2][0], crack[2][1]);
+    backgroundContext.stroke();
   });
-  context.restore();
+  backgroundContext.restore();
   drawRockDetails();
 
   const quartz = {
@@ -259,27 +264,27 @@ function drawCave(time) {
     [696, 302, 40, 84, true, violet]
   ].forEach((crystal) => drawCrystal(...crystal, time));
 
-  context.save();
+  backgroundContext.save();
   const sparkles = [
     [225, 238, 2], [289, 208, 1.5], [523, 225, 2], [574, 261, 1.5],
     [211, 344, 1.5], [280, 371, 2], [524, 361, 1.5], [595, 334, 2],
     [345, 250, 1], [465, 284, 1]
   ];
   sparkles.forEach(([x, y, radius], index) => {
-    context.beginPath();
-    context.arc(x, y, radius, 0, Math.PI * 2);
-    context.fillStyle = index % 3 === 0 ? "#e5caff" : "#b8fbff";
-    context.shadowColor = context.fillStyle;
-    context.shadowBlur = 10;
-    context.fill();
+    backgroundContext.beginPath();
+    backgroundContext.arc(x, y, radius, 0, Math.PI * 2);
+    backgroundContext.fillStyle = index % 3 === 0 ? "#e5caff" : "#b8fbff";
+    backgroundContext.shadowColor = backgroundContext.fillStyle;
+    backgroundContext.shadowBlur = 10;
+    backgroundContext.fill();
   });
-  context.restore();
+  backgroundContext.restore();
 
-  const vignette = context.createRadialGradient(400, 300, 220, 400, 300, 510);
+  const vignette = backgroundContext.createRadialGradient(400, 300, 220, 400, 300, 510);
   vignette.addColorStop(0, "rgba(3, 8, 17, 0)");
   vignette.addColorStop(1, "rgba(3, 8, 17, 0.58)");
-  context.fillStyle = vignette;
-  context.fillRect(0, 0, width, height);
+  backgroundContext.fillStyle = vignette;
+  backgroundContext.fillRect(0, 0, width, height);
 }
 
 function renderCave(timestamp) {

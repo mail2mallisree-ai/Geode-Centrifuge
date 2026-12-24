@@ -293,10 +293,10 @@ function resetOreCollection() {
   gameState.collection.collected = 0;
   gameState.collection.total = ores.length;
   updateCollectionProgress();
-  updateGameStatus();
 }
 
 updateCollectionProgress();
+updateGameStatus();
 
 function requireGameState(expectedState, action) {
   if (gameState.current !== expectedState) {

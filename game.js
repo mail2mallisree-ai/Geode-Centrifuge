@@ -26,6 +26,8 @@ const introControls = document.getElementById("intro-controls");
 const advancedControls = document.getElementById("advanced-controls");
 const backgroundBuffer = document.createElement("canvas");
 const backgroundContext = backgroundBuffer.getContext("2d");
+const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+let caveBackgroundReady = false;
 
 if (!context || !canvasContext || !machineContext || !oreContext || !collectionCount ||
     !collectionMeter || !collectionLog || !playerHealthCount || !playerHealthMeter ||
@@ -190,6 +192,9 @@ const gameObjects = {
   collectedOres: []
 };
 
+const drumsById = new Map();
+const collectorsByDrum = new Map();
+
 function configureLevelLayout(level) {
   const layout = LEVEL_DRUM_LAYOUTS[level === 1 ? 1 : 2];
   const drumEntries = layout.map((entry) => {
@@ -216,6 +221,10 @@ function configureLevelLayout(level) {
       collectedOres: []
     }))
   );
+  drumsById.clear();
+  gameObjects.densityDrums.forEach((drum) => drumsById.set(drum.id, drum));
+  collectorsByDrum.clear();
+  gameObjects.collectors.forEach((collector) => collectorsByDrum.set(collector.drumId, collector));
 
   const shardPositions = LEVEL_SHARD_POSITIONS[level === 1 ? 1 : 2];
   gameObjects.shards.forEach((shard, index) => {
@@ -1051,7 +1060,8 @@ function updatePlayerShardCollision(delta) {
       endX: candidate.x,
       endY: candidate.y
     };
-    return segmentToSegmentDistance(playerMovement, shardMovement) <= candidate.hazardRadius;
+    return segmentToSegmentDistance(playerMovement, shardMovement) <=
+      candidate.hazardRadius + player.radius;
   });
   if (!shard) {
     return;
@@ -1109,20 +1119,14 @@ function updateOreMovement(delta) {
     return;
   }
 
-  const drumsById = new Map(
-    gameObjects.densityDrums.map((drum, index) => [drum.id, { drum, index }])
-  );
-  const collectorsByDrum = new Map(
-    gameObjects.collectors.map((collector) => [collector.drumId, collector])
-  );
   const spin = gameObjects.centrifuge.angularVelocity;
 
   for (let oreIndex = gameObjects.ores.length - 1; oreIndex >= 0; oreIndex -= 1) {
     const ore = gameObjects.ores[oreIndex];
     ore.hazardCooldown = Math.max(0, ore.hazardCooldown - delta);
     ore.hazardFlashTime = Math.max(0, ore.hazardFlashTime - delta);
-    const drumEntry = drumsById.get(ore.drumId);
-    if (!drumEntry) {
+    const drum = drumsById.get(ore.drumId);
+    if (!drum) {
       throw new Error(`Missing centrifuge drum "${ore.drumId}" for ore "${ore.id}".`);
     }
 
@@ -1131,7 +1135,6 @@ function updateOreMovement(delta) {
       throw new Error(`Missing collector zone for ore "${ore.id}".`);
     }
 
-    const { drum, index } = drumEntry;
     const drumSpin = spin * drum.spinDirection;
     const targetRadius = Math.min(
       ore.baseOrbitRadius + drumSpin * drumSpin * ore.density * drum.separationFactor,

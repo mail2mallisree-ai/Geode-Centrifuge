@@ -2,10 +2,12 @@ const gameCanvas = document.getElementById("game-canvas");
 const context = gameCanvas.getContext("2d");
 const canvas = document.getElementById("cave-background");
 const canvasContext = canvas.getContext("2d");
+const machineCanvas = document.getElementById("centrifuge-machine");
+const machineContext = machineCanvas.getContext("2d");
 const backgroundBuffer = document.createElement("canvas");
 const backgroundContext = backgroundBuffer.getContext("2d");
 
-if (!context || !canvasContext || !backgroundContext) {
+if (!context || !canvasContext || !machineContext || !backgroundContext) {
   throw new Error("Unable to initialize the game canvases.");
 }
 
@@ -41,7 +43,10 @@ const gameObjects = {
     y: height / 2,
     rotation: 0
   },
-  densityDrums: [],
+  densityDrums: [
+    { id: "left", x: width * 0.36, y: height / 2, radius: 48, rotation: 0 },
+    { id: "right", x: width * 0.64, y: height / 2, radius: 48, rotation: 0 }
+  ],
   ores: []
 };
 
@@ -62,7 +67,9 @@ function startGame() {
   player.y = height / 2;
   player.health = 100;
   gameObjects.centrifuge.rotation = 0;
-  gameObjects.densityDrums.length = 0;
+  gameObjects.densityDrums.forEach((drum) => {
+    drum.rotation = 0;
+  });
   gameObjects.ores.length = 0;
   gameState.current = GAME_STATES.PLAYING;
 }
@@ -367,14 +374,190 @@ function drawCave(time) {
   backgroundContext.fillRect(0, 0, width, height);
 }
 
+function drawMachineOctagon(x, y, radius, fill, stroke, rotation = Math.PI / 8) {
+  machineContext.beginPath();
+  for (let i = 0; i < 8; i += 1) {
+    const angle = rotation + (i * Math.PI) / 4;
+    const pointX = x + Math.cos(angle) * radius;
+    const pointY = y + Math.sin(angle) * radius;
+    if (i === 0) {
+      machineContext.moveTo(pointX, pointY);
+    } else {
+      machineContext.lineTo(pointX, pointY);
+    }
+  }
+  machineContext.closePath();
+  machineContext.fillStyle = fill;
+  machineContext.fill();
+  machineContext.strokeStyle = stroke;
+  machineContext.lineWidth = 2;
+  machineContext.stroke();
+}
+
+function drawMachineNode(drum, index, time, pulse, activeColor) {
+  const { x, y, radius, rotation } = drum;
+  const color = index === 0 ? "#70eaff" : "#b89aff";
+
+  machineContext.save();
+  machineContext.shadowColor = color;
+  machineContext.shadowBlur = 12 + pulse * 8;
+  drawMachineOctagon(x, y, radius + 9, "#101c2a", "#638ca8");
+  machineContext.shadowBlur = 0;
+  drawMachineOctagon(x, y, radius + 4, "#26394a", "#9ac8d7");
+  drawMachineOctagon(x, y, radius - 2, "#101b2c", "#405b73");
+
+  machineContext.save();
+  machineContext.translate(x, y);
+  machineContext.rotate(rotation);
+  machineContext.strokeStyle = color;
+  machineContext.lineWidth = 3;
+  machineContext.globalAlpha = 0.8;
+  machineContext.beginPath();
+  machineContext.arc(0, 0, radius - 12, 0, Math.PI * 2);
+  machineContext.stroke();
+
+  for (let tick = 0; tick < 8; tick += 1) {
+    const angle = (tick * Math.PI) / 4;
+    const innerRadius = tick % 2 === 0 ? radius - 19 : radius - 16;
+    machineContext.beginPath();
+    machineContext.moveTo(Math.cos(angle) * innerRadius, Math.sin(angle) * innerRadius);
+    machineContext.lineTo(Math.cos(angle) * (radius - 9), Math.sin(angle) * (radius - 9));
+    machineContext.strokeStyle = tick % 2 === 0 ? "#d9faff" : color;
+    machineContext.lineWidth = tick % 2 === 0 ? 2 : 1;
+    machineContext.stroke();
+  }
+  machineContext.restore();
+
+  drawMachineOctagon(x, y, 15, "#1c3348", color);
+  drawMachineOctagon(x, y, 7, color, "#e5ffff", rotation + time * 0.15);
+
+  machineContext.fillStyle = "#182638";
+  machineContext.fillRect(x - 24, y + radius + 18, 48, 13);
+  machineContext.strokeStyle = "#577b92";
+  machineContext.lineWidth = 1;
+  machineContext.strokeRect(x - 24, y + radius + 18, 48, 13);
+  machineContext.fillStyle = "#d4f5ff";
+  machineContext.font = "bold 8px monospace";
+  machineContext.textAlign = "center";
+  machineContext.textBaseline = "middle";
+  machineContext.fillText(index === 0 ? "DRUM 01" : "DRUM 02", x, y + radius + 24.5);
+
+  const lampX = x - 12;
+  machineContext.fillStyle = "#17283a";
+  machineContext.fillRect(lampX, y - radius - 20, 24, 8);
+  machineContext.fillStyle = activeColor;
+  machineContext.globalAlpha = gameState.current === GAME_STATES.PLAYING ? 0.55 + pulse * 0.45 : 0.9;
+  machineContext.shadowColor = activeColor;
+  machineContext.shadowBlur = gameState.current === GAME_STATES.PLAYING ? 5 + pulse * 8 : 3;
+  machineContext.fillRect(lampX + 3, y - radius - 18, 18, 4);
+  machineContext.restore();
+}
+
+function drawCentrifuge(time) {
+  const delta = Math.min(Math.max(time - animationTime, 0), 0.05);
+  const running = gameState.current === GAME_STATES.PLAYING;
+  const rotationSpeed = running ? 1.1 : 0.18;
+  const pulse = (Math.sin(time * 3.2) + 1) / 2;
+  const statusColor = gameState.current === GAME_STATES.WINNING
+    ? "#8dffbe"
+    : gameState.current === GAME_STATES.LOSING
+      ? "#ff8e9b"
+      : running
+        ? "#69f4df"
+        : "#8ca9bb";
+
+  gameObjects.centrifuge.rotation += delta * rotationSpeed;
+  gameObjects.densityDrums.forEach((drum, index) => {
+    drum.rotation += delta * rotationSpeed * (index === 0 ? 1 : -1);
+  });
+
+  if (machineCanvas.width !== gameCanvas.width || machineCanvas.height !== gameCanvas.height) {
+    machineCanvas.width = gameCanvas.width;
+    machineCanvas.height = gameCanvas.height;
+  }
+
+  machineContext.setTransform(machineCanvas.width / width, 0, 0, machineCanvas.height / height, 0, 0);
+  machineContext.clearRect(0, 0, width, height);
+  machineContext.save();
+
+  const centerX = gameObjects.centrifuge.x;
+  const centerY = gameObjects.centrifuge.y;
+
+  machineContext.save();
+  machineContext.lineCap = "square";
+  machineContext.strokeStyle = "rgba(8, 15, 27, 0.9)";
+  machineContext.lineWidth = 18;
+  machineContext.beginPath();
+  machineContext.moveTo(gameObjects.densityDrums[0].x, centerY);
+  machineContext.lineTo(gameObjects.densityDrums[1].x, centerY);
+  machineContext.stroke();
+  machineContext.strokeStyle = "#607e91";
+  machineContext.lineWidth = 9;
+  machineContext.beginPath();
+  machineContext.moveTo(gameObjects.densityDrums[0].x + 31, centerY);
+  machineContext.lineTo(gameObjects.densityDrums[1].x - 31, centerY);
+  machineContext.stroke();
+  machineContext.strokeStyle = "#a7e8f4";
+  machineContext.lineWidth = 3;
+  machineContext.beginPath();
+  machineContext.moveTo(gameObjects.densityDrums[0].x + 37, centerY);
+  machineContext.lineTo(gameObjects.densityDrums[1].x - 37, centerY);
+  machineContext.stroke();
+  machineContext.restore();
+
+  machineContext.fillStyle = "#111b2a";
+  machineContext.fillRect(centerX - 143, centerY + 68, 286, 12);
+  machineContext.fillStyle = "#34495b";
+  machineContext.fillRect(centerX - 130, centerY + 80, 260, 8);
+  machineContext.fillStyle = "#91afbd";
+  machineContext.fillRect(centerX - 106, centerY + 88, 34, 5);
+  machineContext.fillRect(centerX + 72, centerY + 88, 34, 5);
+
+  gameObjects.densityDrums.forEach((drum, index) => {
+    drawMachineNode(drum, index, time, pulse, statusColor);
+  });
+
+  machineContext.save();
+  machineContext.shadowColor = "#75eaff";
+  machineContext.shadowBlur = 14 + pulse * 8;
+  drawMachineOctagon(centerX, centerY, 34, "#142539", "#a9eaff", Math.PI / 8 + gameObjects.centrifuge.rotation);
+  machineContext.shadowBlur = 0;
+  drawMachineOctagon(centerX, centerY, 25, "#263b52", "#76cfe5", -gameObjects.centrifuge.rotation);
+  drawMachineOctagon(centerX, centerY, 14, "#afebf5", "#e7ffff", Math.PI / 8 + gameObjects.centrifuge.rotation);
+  drawMachineOctagon(centerX, centerY, 6, "#795bce", "#e6ceff", -gameObjects.centrifuge.rotation);
+  machineContext.restore();
+
+  machineContext.fillStyle = "#111d2b";
+  machineContext.fillRect(centerX - 58, centerY - 91, 116, 20);
+  machineContext.strokeStyle = "#668ba2";
+  machineContext.lineWidth = 1;
+  machineContext.strokeRect(centerX - 58, centerY - 91, 116, 20);
+  machineContext.fillStyle = "#c8f5ff";
+  machineContext.font = "bold 9px monospace";
+  machineContext.textAlign = "center";
+  machineContext.textBaseline = "middle";
+  machineContext.fillText("QUARTZ // CENTRIFUGE", centerX, centerY - 81);
+
+  machineContext.fillStyle = "#142435";
+  machineContext.fillRect(centerX - 32, centerY + 50, 64, 13);
+  machineContext.fillStyle = statusColor;
+  machineContext.globalAlpha = running ? 0.55 + pulse * 0.45 : 0.9;
+  machineContext.shadowColor = statusColor;
+  machineContext.shadowBlur = running ? 6 + pulse * 9 : 3;
+  machineContext.fillRect(centerX - 27, centerY + 54, 54, 5);
+  machineContext.restore();
+}
+
 function renderCave(timestamp) {
-  animationTime = timestamp / 1000;
+  const time = timestamp / 1000;
   resizeBackgroundBuffer();
-  drawCave(animationTime);
+  drawCave(time);
 
   canvasContext.imageSmoothingEnabled = false;
   canvasContext.clearRect(0, 0, canvas.width, canvas.height);
   canvasContext.drawImage(backgroundBuffer, 0, 0, canvas.width, canvas.height);
+  drawCentrifuge(time);
+  animationTime = time;
 
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     window.requestAnimationFrame(renderCave);

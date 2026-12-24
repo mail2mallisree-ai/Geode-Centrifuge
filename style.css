@@ -41,7 +41,8 @@ h1 {
   image-rendering: pixelated;
 }
 
-#cave-background {
+#cave-background,
+#centrifuge-machine {
   pointer-events: none;
 }
 

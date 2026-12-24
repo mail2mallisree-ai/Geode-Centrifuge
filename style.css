@@ -13,7 +13,7 @@ body {
 }
 
 main {
-  width: min(calc(100% - 2rem), 800px, calc(133.333vh - 6rem));
+  width: min(calc(100% - 2rem), 800px, calc(133.333vh - 9rem));
   text-align: center;
 }
 
@@ -30,6 +30,22 @@ h1 {
   overflow: hidden;
   border: 1px solid #495268;
   background: #090b10;
+}
+
+.controls-hint {
+  margin: 0.6rem 0 0;
+  color: #a9bfd0;
+  font-size: clamp(0.65rem, 1.8vh, 0.8rem);
+  line-height: 1.4;
+}
+
+kbd {
+  padding: 0.08em 0.35em;
+  border: 1px solid #53677d;
+  border-radius: 3px;
+  background: #1b2533;
+  color: #e6f4ff;
+  font: inherit;
 }
 
 .game-stage canvas {

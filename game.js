@@ -15,6 +15,9 @@ const width = gameCanvas.width;
 const height = gameCanvas.height;
 const pixelScale = 0.5;
 let animationTime = 0;
+let previousFrameTime = 0;
+const pressedKeys = new Set();
+const maxSpinSpeed = 4.5;
 
 const GAME_STATES = Object.freeze({
   MENU: "menu",
@@ -41,7 +44,8 @@ const gameObjects = {
   centrifuge: {
     x: width / 2,
     y: height / 2,
-    rotation: 0
+    rotation: 0,
+    angularVelocity: 0
   },
   densityDrums: [
     { id: "left", x: width * 0.36, y: height / 2, radius: 48, rotation: 0 },
@@ -67,10 +71,12 @@ function startGame() {
   player.y = height / 2;
   player.health = 100;
   gameObjects.centrifuge.rotation = 0;
+  gameObjects.centrifuge.angularVelocity = 0;
   gameObjects.densityDrums.forEach((drum) => {
     drum.rotation = 0;
   });
   gameObjects.ores.length = 0;
+  pressedKeys.clear();
   gameState.current = GAME_STATES.PLAYING;
 }
 
@@ -92,6 +98,7 @@ function loseGame() {
 }
 
 function returnToMenu() {
+  pressedKeys.clear();
   gameState.current = GAME_STATES.MENU;
 }
 
@@ -106,6 +113,40 @@ window.geodeGame = {
   lose: loseGame,
   returnToMenu
 };
+
+window.addEventListener("keydown", (event) => {
+  const key = event.key.toLowerCase();
+
+  if (key === "arrowleft" || key === "arrowright") {
+    event.preventDefault();
+  }
+
+  if (key === "enter" && !event.repeat) {
+    if (gameState.current === GAME_STATES.MENU || gameState.current === GAME_STATES.LOSING) {
+      startGame();
+    } else if (gameState.current === GAME_STATES.WINNING) {
+      advanceLevel();
+    }
+    return;
+  }
+
+  if (key === "escape") {
+    returnToMenu();
+    return;
+  }
+
+  if (["arrowleft", "arrowright", "a", "d"].includes(key)) {
+    pressedKeys.add(key);
+  }
+});
+
+window.addEventListener("keyup", (event) => {
+  pressedKeys.delete(event.key.toLowerCase());
+});
+
+window.addEventListener("blur", () => {
+  pressedKeys.clear();
+});
 
 function resizeBackgroundBuffer() {
   const bufferWidth = Math.max(1, Math.round(gameCanvas.width * pixelScale));
@@ -394,7 +435,7 @@ function drawMachineOctagon(x, y, radius, fill, stroke, rotation = Math.PI / 8) 
   machineContext.stroke();
 }
 
-function drawMachineNode(drum, index, time, pulse, activeColor) {
+function drawMachineNode(drum, index, time, pulse, activeColor, spinning) {
   const { x, y, radius, rotation } = drum;
   const color = index === 0 ? "#70eaff" : "#b89aff";
 
@@ -446,17 +487,33 @@ function drawMachineNode(drum, index, time, pulse, activeColor) {
   machineContext.fillStyle = "#17283a";
   machineContext.fillRect(lampX, y - radius - 20, 24, 8);
   machineContext.fillStyle = activeColor;
-  machineContext.globalAlpha = gameState.current === GAME_STATES.PLAYING ? 0.55 + pulse * 0.45 : 0.9;
+  machineContext.globalAlpha = spinning ? 0.55 + pulse * 0.45 : 0.9;
   machineContext.shadowColor = activeColor;
-  machineContext.shadowBlur = gameState.current === GAME_STATES.PLAYING ? 5 + pulse * 8 : 3;
+  machineContext.shadowBlur = spinning ? 5 + pulse * 8 : 3;
   machineContext.fillRect(lampX + 3, y - radius - 18, 18, 4);
   machineContext.restore();
 }
 
-function drawCentrifuge(time) {
-  const delta = Math.min(Math.max(time - animationTime, 0), 0.05);
+function drawCentrifuge(time, delta) {
   const running = gameState.current === GAME_STATES.PLAYING;
-  const rotationSpeed = running ? 1.1 : 0.18;
+  const leftPressed = pressedKeys.has("arrowleft") || pressedKeys.has("a");
+  const rightPressed = pressedKeys.has("arrowright") || pressedKeys.has("d");
+  const spinInput = running ? Number(rightPressed) - Number(leftPressed) : 0;
+  const centrifuge = gameObjects.centrifuge;
+
+  if (spinInput !== 0) {
+    centrifuge.angularVelocity = Math.max(
+      -maxSpinSpeed,
+      Math.min(maxSpinSpeed, centrifuge.angularVelocity + spinInput * 8 * delta)
+    );
+  } else {
+    centrifuge.angularVelocity *= Math.exp(-3.2 * delta);
+    if (Math.abs(centrifuge.angularVelocity) < 0.01) {
+      centrifuge.angularVelocity = 0;
+    }
+  }
+
+  const isSpinning = Math.abs(centrifuge.angularVelocity) > 0.03;
   const pulse = (Math.sin(time * 3.2) + 1) / 2;
   const statusColor = gameState.current === GAME_STATES.WINNING
     ? "#8dffbe"
@@ -466,9 +523,9 @@ function drawCentrifuge(time) {
         ? "#69f4df"
         : "#8ca9bb";
 
-  gameObjects.centrifuge.rotation += delta * rotationSpeed;
+  centrifuge.rotation += centrifuge.angularVelocity * delta * 0.65;
   gameObjects.densityDrums.forEach((drum, index) => {
-    drum.rotation += delta * rotationSpeed * (index === 0 ? 1 : -1);
+    drum.rotation += centrifuge.angularVelocity * delta * (index === 0 ? 1 : -1);
   });
 
   if (machineCanvas.width !== gameCanvas.width || machineCanvas.height !== gameCanvas.height) {
@@ -514,7 +571,7 @@ function drawCentrifuge(time) {
   machineContext.fillRect(centerX + 72, centerY + 88, 34, 5);
 
   gameObjects.densityDrums.forEach((drum, index) => {
-    drawMachineNode(drum, index, time, pulse, statusColor);
+    drawMachineNode(drum, index, time, pulse, statusColor, isSpinning);
   });
 
   machineContext.save();
@@ -539,29 +596,48 @@ function drawCentrifuge(time) {
   machineContext.fillText("QUARTZ // CENTRIFUGE", centerX, centerY - 81);
 
   machineContext.fillStyle = "#142435";
-  machineContext.fillRect(centerX - 32, centerY + 50, 64, 13);
+  machineContext.fillRect(centerX - 42, centerY + 49, 84, 18);
+  machineContext.fillStyle = "#c8f5ff";
+  machineContext.font = "bold 7px monospace";
+  machineContext.textAlign = "center";
+  machineContext.textBaseline = "middle";
+  const spinLabel = isSpinning
+    ? `SPIN ${centrifuge.angularVelocity < 0 ? "<" : ">"} ${Math.round(Math.abs(centrifuge.angularVelocity) / maxSpinSpeed * 100)}%`
+    : "SPIN IDLE";
+  machineContext.fillText(spinLabel, centerX, centerY + 54);
+  machineContext.fillStyle = "#091321";
+  machineContext.fillRect(centerX - 32, centerY + 61, 64, 3);
   machineContext.fillStyle = statusColor;
-  machineContext.globalAlpha = running ? 0.55 + pulse * 0.45 : 0.9;
+  machineContext.globalAlpha = isSpinning ? 0.65 + pulse * 0.35 : 0.45;
   machineContext.shadowColor = statusColor;
-  machineContext.shadowBlur = running ? 6 + pulse * 9 : 3;
-  machineContext.fillRect(centerX - 27, centerY + 54, 54, 5);
+  machineContext.shadowBlur = isSpinning ? 6 + pulse * 9 : 0;
+  machineContext.fillRect(
+    centerX - 30,
+    centerY + 61,
+    60 * Math.abs(centrifuge.angularVelocity) / maxSpinSpeed,
+    3
+  );
   machineContext.restore();
 }
 
 function renderCave(timestamp) {
-  const time = timestamp / 1000;
+  const wallTime = timestamp / 1000;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const time = reducedMotion ? animationTime : wallTime;
+  const delta = Math.min(Math.max(wallTime - previousFrameTime, 0), 0.05);
+  previousFrameTime = wallTime;
   resizeBackgroundBuffer();
   drawCave(time);
 
   canvasContext.imageSmoothingEnabled = false;
   canvasContext.clearRect(0, 0, canvas.width, canvas.height);
   canvasContext.drawImage(backgroundBuffer, 0, 0, canvas.width, canvas.height);
-  drawCentrifuge(time);
-  animationTime = time;
+  drawCentrifuge(time, delta);
 
-  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    window.requestAnimationFrame(renderCave);
+  if (!reducedMotion) {
+    animationTime = time;
   }
+  window.requestAnimationFrame(renderCave);
 }
 
 renderCave(0);

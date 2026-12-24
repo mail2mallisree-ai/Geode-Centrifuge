@@ -452,6 +452,8 @@ function startGame() {
   gameState.levelsCompleted = 0;
   player.x = width / 2;
   player.y = height / 2;
+  player.previousX = player.x;
+  player.previousY = player.y;
   player.health = 100;
   player.invulnerabilityTime = 0;
   player.speed = player.baseSpeed;
@@ -487,6 +489,8 @@ function advanceLevel() {
   });
   player.x = width / 2;
   player.y = height / 2;
+  player.previousX = player.x;
+  player.previousY = player.y;
   player.health = 100;
   player.invulnerabilityTime = 0;
   updatePlayerHealthStatus();
@@ -741,6 +745,29 @@ function updatePlayerShardCollision(delta) {
   }
 }
 
+function findSafeOrePosition(ore, drum, collector) {
+  const radius = Math.max(
+    ore.baseOrbitRadius,
+    Math.min(ore.orbitRadius, collector.innerRadius - ore.radius - 3)
+  );
+
+  for (let step = 1; step <= 48; step += 1) {
+    const side = step % 2 === 1 ? 1 : -1;
+    const angle = ore.angle + side * Math.ceil(step / 2) * 0.28;
+    const x = drum.x + Math.cos(angle) * radius;
+    const y = drum.y + Math.sin(angle) * radius;
+    const safe = gameObjects.shards.every((shard) =>
+      Math.hypot(x - shard.x, y - shard.y) > shard.hazardRadius + ore.radius
+    );
+
+    if (safe) {
+      return { angle, radius, x, y };
+    }
+  }
+
+  return null;
+}
+
 function updateOreMovement(delta) {
   gameObjects.barriers.forEach((barrier) => {
     barrier.interaction = "idle";
@@ -764,6 +791,8 @@ function updateOreMovement(delta) {
 
   for (let oreIndex = gameObjects.ores.length - 1; oreIndex >= 0; oreIndex -= 1) {
     const ore = gameObjects.ores[oreIndex];
+    ore.hazardCooldown = Math.max(0, ore.hazardCooldown - delta);
+    ore.hazardFlashTime = Math.max(0, ore.hazardFlashTime - delta);
     const drumEntry = drumsById.get(ore.drumId);
     if (!drumEntry) {
       throw new Error(`Missing centrifuge drum "${ore.drumId}" for ore "${ore.id}".`);
@@ -832,6 +861,36 @@ function updateOreMovement(delta) {
       }
     }
 
+    let deflectedByShard = false;
+    if (gameState.level >= 2 && ore.hazardCooldown === 0) {
+      const shard = gameObjects.shards.find((candidate) => {
+        const shardMovement = {
+          startX: candidate.previousX,
+          startY: candidate.previousY,
+          endX: candidate.x,
+          endY: candidate.y
+        };
+        return segmentToSegmentDistance(movementSegment, shardMovement) <=
+          candidate.hazardRadius + ore.radius;
+      });
+
+      if (shard) {
+        const safePosition = findSafeOrePosition(ore, drum, collector);
+        ore.orbitDirection *= -1;
+        if (safePosition) {
+          ore.angle = safePosition.angle;
+          ore.orbitRadius = safePosition.radius;
+          ore.x = safePosition.x;
+          ore.y = safePosition.y;
+        }
+        ore.previousX = ore.x;
+        ore.previousY = ore.y;
+        ore.hazardCooldown = 0.8;
+        ore.hazardFlashTime = 0.35;
+        deflectedByShard = true;
+      }
+    }
+
     movementSegment.endX = ore.x;
     movementSegment.endY = ore.y;
     ore.velocityX = (ore.x - ore.previousX) / delta;
@@ -848,7 +907,8 @@ function updateOreMovement(delta) {
     );
     const nearestOreEdge = Math.max(0, nearestCenterDistance - ore.radius);
     const farthestOreEdge = farthestCenterDistance + ore.radius;
-    const overlapsCollector = nearestOreEdge <= collector.outerRadius &&
+    const overlapsCollector = !deflectedByShard &&
+      nearestOreEdge <= collector.outerRadius &&
       farthestOreEdge >= collector.innerRadius - 0.35;
 
     if (overlapsCollector) {

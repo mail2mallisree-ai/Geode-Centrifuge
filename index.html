@@ -33,6 +33,10 @@
       <p class="barrier-status" id="barrier-status" role="status" aria-live="polite">
         1 Red: inactive &middot; 2 Amber: inactive &middot; 3 Cyan: inactive
       </p>
+      <div class="barrier-phase" id="barrier-phase">
+        <p id="barrier-phase-label" role="status" aria-live="polite">Barrier phase: waiting to start</p>
+        <progress id="barrier-phase-meter" max="5" value="0" aria-label="Time remaining in barrier phase"></progress>
+      </div>
       <p class="controls-hint">
         <kbd>Enter</kbd> start/continue &middot;
         Hold <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> or <kbd>A</kbd>/<kbd>D</kbd> to spin drums and separate ores &middot;

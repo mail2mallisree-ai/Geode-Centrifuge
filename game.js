@@ -15,12 +15,15 @@ const gameStateMessage = document.getElementById("game-state-message");
 const levelStatus = document.getElementById("level-status");
 const oreTypeLegend = document.getElementById("ore-type-legend");
 const barrierStatusLabel = document.getElementById("barrier-status");
+const barrierPhaseLabel = document.getElementById("barrier-phase-label");
+const barrierPhaseMeter = document.getElementById("barrier-phase-meter");
 const backgroundBuffer = document.createElement("canvas");
 const backgroundContext = backgroundBuffer.getContext("2d");
 
 if (!context || !canvasContext || !machineContext || !oreContext || !collectionCount ||
     !collectionMeter || !collectionLog || !gameStatePanel || !gameStateTitle ||
-    !gameStateMessage || !levelStatus || !oreTypeLegend || !barrierStatusLabel || !backgroundContext) {
+    !gameStateMessage || !levelStatus || !oreTypeLegend || !barrierStatusLabel ||
+    !barrierPhaseLabel || !barrierPhaseMeter || !backgroundContext) {
   throw new Error("Unable to initialize the game canvases.");
 }
 
@@ -43,6 +46,8 @@ const BARRIER_STATES = Object.freeze({
   ACTIVE: "active",
   INACTIVE: "inactive"
 });
+
+const BARRIER_PHASE_DURATION = 5;
 
 const gameState = {
   current: GAME_STATES.MENU,
@@ -104,6 +109,12 @@ const gameObjects = {
   ],
   ores: [],
   collectedOres: []
+};
+
+const barrierCycle = {
+  index: -1,
+  elapsed: 0,
+  manualOverride: false
 };
 
 const ORE_TYPES = Object.freeze({
@@ -263,9 +274,28 @@ function updateGameStatus() {
   gameStateMessage.textContent = message;
   gameStatePanel.hidden = gameState.current === GAME_STATES.PLAYING;
   levelStatus.textContent = `Level ${gameState.level} · ${gameState.levelsCompleted} completed`;
+  updateBarrierPhaseDisplay();
 }
 
 let lastBarrierStatus = "";
+let lastBarrierPhaseText = "";
+
+function updateBarrierPhaseDisplay() {
+  const phase = gameObjects.barriers[barrierCycle.index];
+  const label = phase
+    ? `Barrier phase: ${phase.label}${barrierCycle.manualOverride ? " · manual" : ""}${gameState.current !== GAME_STATES.PLAYING ? " · paused" : ""}`
+    : "Barrier phase: waiting to start";
+
+  if (label !== lastBarrierPhaseText) {
+    barrierPhaseLabel.textContent = label;
+    lastBarrierPhaseText = label;
+  }
+
+  barrierPhaseLabel.dataset.phase = phase ? phase.id : "none";
+  barrierPhaseMeter.max = BARRIER_PHASE_DURATION;
+  barrierPhaseMeter.value = barrierCycle.elapsed;
+  barrierPhaseMeter.style.accentColor = phase ? phase.color : "#92f2ff";
+}
 
 function updateBarrierStatus() {
   const status = gameObjects.barriers
@@ -276,6 +306,50 @@ function updateBarrierStatus() {
     barrierStatusLabel.textContent = status;
     lastBarrierStatus = status;
   }
+}
+
+function activateBarrierPhase(index, manualOverride = false, elapsed = 0) {
+  const phase = gameObjects.barriers[index];
+  if (!phase) {
+    throw new Error(`Unknown centrifuge barrier phase "${index}".`);
+  }
+
+  barrierCycle.index = index;
+  barrierCycle.elapsed = elapsed;
+  barrierCycle.manualOverride = manualOverride;
+  gameObjects.barriers.forEach((barrier, barrierIndex) => {
+    barrier.state = barrierIndex === index ? BARRIER_STATES.ACTIVE : BARRIER_STATES.INACTIVE;
+    barrier.interaction = "idle";
+    barrier.lastInteraction = "none";
+  });
+  updateBarrierStatus();
+  updateBarrierPhaseDisplay();
+}
+
+function selectBarrierPhase(index) {
+  activateBarrierPhase(index, true);
+}
+
+function updateBarrierCycle(delta) {
+  if (gameState.current !== GAME_STATES.PLAYING || delta <= 0) {
+    return;
+  }
+
+  if (barrierCycle.index < 0) {
+    activateBarrierPhase(0);
+    return;
+  }
+
+  barrierCycle.elapsed += delta;
+  if (barrierCycle.elapsed >= BARRIER_PHASE_DURATION) {
+    const phasesElapsed = Math.floor(barrierCycle.elapsed / BARRIER_PHASE_DURATION);
+    const phaseIndex = (barrierCycle.index + phasesElapsed) % gameObjects.barriers.length;
+    const elapsedInPhase = barrierCycle.elapsed % BARRIER_PHASE_DURATION;
+    activateBarrierPhase(phaseIndex, false, elapsedInPhase);
+    return;
+  }
+
+  updateBarrierPhaseDisplay();
 }
 
 function setBarrierActive(id, active) {
@@ -294,6 +368,10 @@ function toggleBarrier(id) {
   const barrier = gameObjects.barriers.find((candidate) => candidate.id === id);
   if (!barrier) {
     throw new Error(`Unknown centrifuge barrier "${id}".`);
+  }
+  if (gameState.current === GAME_STATES.PLAYING) {
+    selectBarrierPhase(gameObjects.barriers.indexOf(barrier));
+    return barrier.state;
   }
   setBarrierActive(id, barrier.state !== BARRIER_STATES.ACTIVE);
   return barrier.state;
@@ -343,6 +421,7 @@ function startGame() {
   resetOreCollection();
   pressedKeys.clear();
   gameState.current = GAME_STATES.PLAYING;
+  activateBarrierPhase(0);
   updateGameStatus();
 }
 
@@ -367,6 +446,7 @@ function advanceLevel() {
   gameObjects.barriers.forEach((barrier) => setBarrierActive(barrier.id, false));
   resetOreCollection();
   gameState.current = GAME_STATES.PLAYING;
+  activateBarrierPhase(0);
   updateGameStatus();
 }
 
@@ -419,7 +499,11 @@ window.addEventListener("keydown", (event) => {
   }
 
   if (["1", "2", "3"].includes(key) && !event.repeat) {
-    toggleBarrier(gameObjects.barriers[Number(key) - 1].id);
+    if (gameState.current === GAME_STATES.PLAYING) {
+      selectBarrierPhase(Number(key) - 1);
+    } else {
+      toggleBarrier(gameObjects.barriers[Number(key) - 1].id);
+    }
     return;
   }
 
@@ -1397,6 +1481,7 @@ function renderCave(timestamp) {
   canvasContext.clearRect(0, 0, canvas.width, canvas.height);
   canvasContext.drawImage(backgroundBuffer, 0, 0, canvas.width, canvas.height);
   drawCentrifuge(time, delta);
+  updateBarrierCycle(delta);
   updateOreMovement(delta);
   updatePlayerMovement(delta);
   updatePlayerBarrierInteractions();

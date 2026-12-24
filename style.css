@@ -154,6 +154,26 @@ h1 {
   line-height: 1.3;
 }
 
+.barrier-phase {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.3rem 0 0;
+  color: #dceaf2;
+  font-size: clamp(0.6rem, 1.6vh, 0.72rem);
+}
+
+.barrier-phase p {
+  margin: 0;
+}
+
+.barrier-phase progress {
+  width: clamp(4rem, 16%, 7rem);
+  height: 0.4rem;
+  accent-color: #92f2ff;
+}
+
 kbd {
   padding: 0.08em 0.35em;
   border: 1px solid #53677d;

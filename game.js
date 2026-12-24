@@ -729,7 +729,7 @@ function drawMachineOctagon(x, y, radius, fill, stroke, rotation = Math.PI / 8) 
   machineContext.stroke();
 }
 
-function drawMachineNode(drum, index, time, pulse, activeColor, spinning) {
+function drawMachineNode(drum, collector, index, time, pulse, activeColor, spinning) {
   const { x, y, radius, rotation } = drum;
   const color = index === 0 ? "#70eaff" : "#b89aff";
 
@@ -744,6 +744,14 @@ function drawMachineNode(drum, index, time, pulse, activeColor, spinning) {
   machineContext.save();
   machineContext.translate(x, y);
   machineContext.rotate(rotation * 0.35);
+  machineContext.strokeStyle = color;
+  machineContext.lineWidth = 1;
+  machineContext.globalAlpha = 0.3;
+  [collector.innerRadius, collector.outerRadius].forEach((zoneRadius) => {
+    machineContext.beginPath();
+    machineContext.arc(0, 0, zoneRadius, 0, Math.PI * 2);
+    machineContext.stroke();
+  });
   machineContext.beginPath();
   machineContext.arc(0, 0, radius - 7, 0, Math.PI * 2);
   machineContext.setLineDash([3, 4]);
@@ -878,7 +886,11 @@ function drawCentrifuge(time, delta) {
   machineContext.fillRect(centerX + 72, centerY + 88, 34, 5);
 
   gameObjects.densityDrums.forEach((drum, index) => {
-    drawMachineNode(drum, index, time, pulse, statusColor, isSpinning);
+    const collector = gameObjects.collectors.find((zone) => zone.drumId === drum.id);
+    if (!collector) {
+      throw new Error(`Missing collector zone for drum "${drum.id}".`);
+    }
+    drawMachineNode(drum, collector, index, time, pulse, statusColor, isSpinning);
   });
 
   machineContext.save();

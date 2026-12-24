@@ -13,7 +13,7 @@ body {
 }
 
 main {
-  width: min(calc(100% - 2rem), 800px, calc(133.333vh - 9rem));
+  width: min(calc(100% - 2rem), 800px, calc(133.333vh - 10.5rem));
   text-align: center;
 }
 
@@ -77,6 +77,15 @@ h1 {
 .collection-progress progress::-moz-progress-bar {
   border-radius: 0.3rem;
   background: linear-gradient(90deg, #647ef1, #69f2df);
+}
+
+.collection-log {
+  min-height: 1em;
+  margin: 0.3rem 0 0;
+  color: #b7cde0;
+  font-size: clamp(0.6rem, 1.6vh, 0.72rem);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 kbd {

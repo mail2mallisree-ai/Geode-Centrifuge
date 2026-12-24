@@ -448,19 +448,19 @@ function updateGameStatus() {
   const levelOneProgress = gameState.levelsCompleted >= 1
     ? "complete"
     : gameState.level === 1 && gameState.current !== GAME_STATES.MENU
-      ? "in progress"
+      ? "active"
       : "ready";
   const levelTwoProgress = gameState.levelsCompleted >= 2
     ? "complete"
     : gameState.level >= 2
       ? gameState.current === GAME_STATES.MENU
         ? "paused"
-        : "in progress"
+        : "active"
       : gameState.levelsCompleted === 1
         ? "unlocked"
         : "locked";
-  const shardStatus = gameState.level >= 2 ? "shards active" : "shards dormant";
-  levelStatus.textContent = `Level 1 ${levelOneProgress} · Level 2 ${levelTwoProgress} · ${gameObjects.densityDrums.length} nodes · ${shardStatus}`;
+  const shardStatus = gameState.level >= 2 ? "shards on" : "shards off";
+  levelStatus.textContent = `L1 ${levelOneProgress} · L2 ${levelTwoProgress} · ${gameObjects.densityDrums.length} nodes · ${shardStatus}`;
   introControls.hidden = gameState.level !== 1;
   advancedControls.hidden = gameState.level === 1;
   updateBarrierPhaseDisplay();

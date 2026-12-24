@@ -257,6 +257,17 @@ kbd {
   }
 }
 
+@media (max-height: 480px) {
+  h1 {
+    margin-bottom: 0.5rem;
+  }
+
+  .controls-hint {
+    margin-top: 0.2rem;
+    line-height: 1.2;
+  }
+}
+
 .game-stage canvas {
   position: absolute;
   inset: 0;

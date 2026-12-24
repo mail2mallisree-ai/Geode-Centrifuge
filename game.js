@@ -105,25 +105,25 @@ const gameObjects = {
   ],
   shards: [
     {
-      id: "shard-northwest", baseX: width * 0.27, baseY: height * 0.34, x: 0, y: 0,
+      id: "shard-northwest", baseX: width * 0.36 - 34, baseY: height / 2 - 34, x: 0, y: 0,
       radius: 11, hazardRadius: 25, color: "#ff7cf4",
       facetColor: "rgba(255, 219, 255, 0.72)", phase: 0.2, driftX: 6, driftY: 4,
       rotationSpeed: 0.7, rotation: 0
     },
     {
-      id: "shard-northeast", baseX: width * 0.73, baseY: height * 0.34, x: 0, y: 0,
+      id: "shard-northeast", baseX: width * 0.64 + 34, baseY: height / 2 - 34, x: 0, y: 0,
       radius: 10, hazardRadius: 24, color: "#77efff",
       facetColor: "rgba(218, 255, 255, 0.72)", phase: 1.8, driftX: 5, driftY: 6,
       rotationSpeed: -0.8, rotation: 0
     },
     {
-      id: "shard-southwest", baseX: width * 0.27, baseY: height * 0.66, x: 0, y: 0,
+      id: "shard-southwest", baseX: width * 0.36 - 34, baseY: height / 2 + 34, x: 0, y: 0,
       radius: 12, hazardRadius: 26, color: "#a98aff",
       facetColor: "rgba(239, 225, 255, 0.72)", phase: 3.1, driftX: 7, driftY: 5,
       rotationSpeed: 0.55, rotation: 0
     },
     {
-      id: "shard-southeast", baseX: width * 0.73, baseY: height * 0.66, x: 0, y: 0,
+      id: "shard-southeast", baseX: width * 0.64 + 34, baseY: height / 2 + 34, x: 0, y: 0,
       radius: 10, hazardRadius: 24, color: "#ff9d73",
       facetColor: "rgba(255, 238, 216, 0.72)", phase: 4.7, driftX: 4, driftY: 7,
       rotationSpeed: -0.65, rotation: 0
@@ -268,7 +268,9 @@ function createOreCollection() {
       previousX: x,
       previousY: y,
       velocityX: 0,
-      velocityY: 0
+      velocityY: 0,
+      hazardCooldown: 0,
+      hazardFlashTime: 0
     };
   });
 }

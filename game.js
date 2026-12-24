@@ -423,7 +423,7 @@ window.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (["arrowleft", "arrowright", "a", "d"].includes(key)) {
+  if (["arrowleft", "arrowright", "a", "d", "i", "j", "k", "l"].includes(key)) {
     pressedKeys.add(key);
   }
 });
@@ -482,6 +482,29 @@ function segmentToSegmentDistance(first, second) {
     pointToSegmentDistance(first.endX, first.endY, second),
     pointToSegmentDistance(second.startX, second.startY, first),
     pointToSegmentDistance(second.endX, second.endY, first)
+  );
+}
+
+function updatePlayerMovement(delta) {
+  if (gameState.current !== GAME_STATES.PLAYING || delta <= 0) {
+    return;
+  }
+
+  const horizontal = Number(pressedKeys.has("l")) - Number(pressedKeys.has("j"));
+  const vertical = Number(pressedKeys.has("k")) - Number(pressedKeys.has("i"));
+  const magnitude = Math.hypot(horizontal, vertical);
+  if (magnitude === 0) {
+    return;
+  }
+
+  const distance = player.speed * 60 * delta / magnitude;
+  player.x = Math.max(
+    player.radius,
+    Math.min(width - player.radius, player.x + horizontal * distance)
+  );
+  player.y = Math.max(
+    player.radius,
+    Math.min(height - player.radius, player.y + vertical * distance)
   );
 }
 
@@ -725,6 +748,35 @@ function drawOres(time) {
   oreContext.clearRect(0, 0, width, height);
   oreContext.imageSmoothingEnabled = false;
   gameObjects.ores.forEach((ore) => drawOreSprite(ore, time));
+  drawPlayer(time);
+}
+
+function drawPlayer(time) {
+  const colors = {
+    blocked: "#ff6378",
+    slowed: "#ffc763",
+    passing: "#62edff",
+    none: "#e5ffff"
+  };
+  const color = colors[player.barrierEffect];
+  const pulse = (Math.sin(time * 5) + 1) / 2;
+
+  oreContext.save();
+  oreContext.translate(Math.round(player.x), Math.round(player.y));
+  oreContext.beginPath();
+  oreContext.arc(0, 0, player.radius, 0, Math.PI * 2);
+  oreContext.fillStyle = "rgba(10, 22, 36, 0.9)";
+  oreContext.fill();
+  oreContext.strokeStyle = color;
+  oreContext.lineWidth = 2;
+  oreContext.shadowColor = color;
+  oreContext.shadowBlur = 5 + pulse * 5;
+  oreContext.stroke();
+  oreContext.beginPath();
+  oreContext.arc(0, 0, 3 + pulse, 0, Math.PI * 2);
+  oreContext.fillStyle = color;
+  oreContext.fill();
+  oreContext.restore();
 }
 
 function resizeBackgroundBuffer() {
@@ -1346,6 +1398,7 @@ function renderCave(timestamp) {
   canvasContext.drawImage(backgroundBuffer, 0, 0, canvas.width, canvas.height);
   drawCentrifuge(time, delta);
   updateOreMovement(delta);
+  updatePlayerMovement(delta);
   updatePlayerBarrierInteractions();
   drawOres(time);
 

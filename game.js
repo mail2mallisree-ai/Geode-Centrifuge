@@ -1458,11 +1458,13 @@ function resizeBackgroundBuffer() {
   if (canvas.width !== gameCanvas.width || canvas.height !== gameCanvas.height) {
     canvas.width = gameCanvas.width;
     canvas.height = gameCanvas.height;
+    caveBackgroundReady = false;
   }
 
   if (backgroundBuffer.width !== bufferWidth || backgroundBuffer.height !== bufferHeight) {
     backgroundBuffer.width = bufferWidth;
     backgroundBuffer.height = bufferHeight;
+    caveBackgroundReady = false;
   }
 
   backgroundContext.setTransform(bufferWidth / width, 0, 0, bufferHeight / height, 0, 0);
@@ -2017,7 +2019,7 @@ function drawCentrifuge(time, delta) {
   }
 
   gameObjects.densityDrums.forEach((drum, index) => {
-    const collector = gameObjects.collectors.find((zone) => zone.drumId === drum.id);
+    const collector = collectorsByDrum.get(drum.id);
     if (!collector) {
       throw new Error(`Missing collector zone for drum "${drum.id}".`);
     }
@@ -2081,12 +2083,15 @@ function drawCentrifuge(time, delta) {
 
 function renderCave(timestamp) {
   const wallTime = timestamp / 1000;
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reducedMotion = reducedMotionQuery.matches;
   const time = reducedMotion ? animationTime : wallTime;
   const delta = Math.min(Math.max(wallTime - previousFrameTime, 0), 0.05);
   previousFrameTime = wallTime;
   resizeBackgroundBuffer();
-  drawCave(time);
+  if (!caveBackgroundReady) {
+    drawCave(time);
+    caveBackgroundReady = true;
+  }
   updateBarrierCycle(delta);
   updateShardPositions(time);
 

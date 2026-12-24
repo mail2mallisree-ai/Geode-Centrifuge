@@ -14,6 +14,7 @@ const playerHealthMeter = document.getElementById("player-health-meter");
 const gameStatePanel = document.getElementById("game-state");
 const gameStateTitle = document.getElementById("game-state-title");
 const gameStateMessage = document.getElementById("game-state-message");
+const actionFeedback = document.getElementById("action-feedback");
 const levelStatus = document.getElementById("level-status");
 const oreTypeLegend = document.getElementById("ore-type-legend");
 const barrierStatusLabel = document.getElementById("barrier-status");
@@ -27,7 +28,7 @@ const backgroundContext = backgroundBuffer.getContext("2d");
 if (!context || !canvasContext || !machineContext || !oreContext || !collectionCount ||
     !collectionMeter || !collectionLog || !playerHealthCount || !playerHealthMeter ||
     !gameStatePanel || !gameStateTitle ||
-    !gameStateMessage || !levelStatus || !oreTypeLegend || !barrierStatusLabel ||
+    !gameStateMessage || !actionFeedback || !levelStatus || !oreTypeLegend || !barrierStatusLabel ||
     !barrierPhaseLabel || !barrierPhaseMeter || !introControls || !advancedControls ||
     !backgroundContext) {
   throw new Error("Unable to initialize the game canvases.");
@@ -393,6 +394,26 @@ function updatePlayerHealthStatus() {
   playerHealthMeter.setAttribute("aria-label", `${player.health}% player integrity`);
 }
 
+let actionFeedbackTimeout = 0;
+
+function showActionFeedback(message, type = "success", color = "#8dffbe") {
+  actionFeedback.textContent = message;
+  actionFeedback.dataset.type = type;
+  actionFeedback.style.setProperty("--feedback-color", color);
+  actionFeedback.hidden = false;
+  window.clearTimeout(actionFeedbackTimeout);
+  actionFeedbackTimeout = window.setTimeout(() => {
+    actionFeedback.hidden = true;
+  }, 1800);
+}
+
+function clearActionFeedback() {
+  window.clearTimeout(actionFeedbackTimeout);
+  actionFeedbackTimeout = 0;
+  actionFeedback.textContent = "";
+  actionFeedback.hidden = true;
+}
+
 function updateGameStatus() {
   const stateMessages = {
     [GAME_STATES.MENU]: ["Geode Centrifuge", "Press Enter to start"],
@@ -469,11 +490,13 @@ function updateBarrierStatus() {
   const status = gameObjects.barriers
     .map((barrier, index) => `${index + 1} ${barrier.label}: ${barrier.state}`)
     .join(" · ");
+  const activeBarrier = gameObjects.barriers.find((barrier) => barrier.state === BARRIER_STATES.ACTIVE);
 
   if (status !== lastBarrierStatus) {
     barrierStatusLabel.textContent = status;
     lastBarrierStatus = status;
   }
+  barrierStatusLabel.dataset.phase = activeBarrier ? activeBarrier.id : "none";
 }
 
 function activateBarrierPhase(index, manualOverride = false, elapsed = 0) {
@@ -513,6 +536,8 @@ function selectBarrierPhase(index) {
   }
 
   activateBarrierPhase(index, true);
+  const phase = gameObjects.barriers[index];
+  showActionFeedback(`${phase.label} barrier active`, "barrier", phase.color);
 }
 
 function updateBarrierCycle(delta) {
@@ -589,6 +614,7 @@ function requireGameState(expectedState, action) {
 }
 
 function resetCurrentLevel() {
+  clearActionFeedback();
   configureLevelLayout(gameState.level);
   player.x = width / 2;
   player.y = height / 2;
@@ -1095,6 +1121,10 @@ function updateOreMovement(delta) {
       gameObjects.ores.splice(oreIndex, 1);
       gameState.collection.collected += 1;
       updateCollectionProgress();
+      showActionFeedback(
+        `${ORE_TYPES[ore.type].label} collected · ${collector.name}`,
+        "success"
+      );
 
       if (gameState.collection.collected === gameState.collection.total) {
         completeLevel();

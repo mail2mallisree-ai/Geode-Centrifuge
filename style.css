@@ -57,6 +57,43 @@ h1 {
   display: none;
 }
 
+.action-feedback {
+  position: absolute;
+  z-index: 2;
+  top: 0.75rem;
+  left: 50%;
+  max-width: calc(100% - 1rem);
+  padding: 0.35rem 0.65rem;
+  transform: translateX(-50%);
+  overflow: hidden;
+  border: 1px solid var(--feedback-color, #8dffbe);
+  border-radius: 999px;
+  background: rgba(9, 17, 25, 0.94);
+  box-shadow: 0 0 0.8rem var(--feedback-color, #8dffbe);
+  color: var(--feedback-color, #8dffbe);
+  font-size: clamp(0.65rem, 1.8vh, 0.85rem);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: feedback-in 180ms ease-out;
+}
+
+.action-feedback[hidden] {
+  display: none;
+}
+
+@keyframes feedback-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
 .controls-hint {
   margin: 0.35rem 0 0;
   color: #a9bfd0;
@@ -170,6 +207,21 @@ h1 {
   line-height: 1.3;
 }
 
+.barrier-status[data-phase="red"],
+#barrier-phase-label[data-phase="red"] {
+  color: #ff6378;
+}
+
+.barrier-status[data-phase="amber"],
+#barrier-phase-label[data-phase="amber"] {
+  color: #ffc763;
+}
+
+.barrier-status[data-phase="cyan"],
+#barrier-phase-label[data-phase="cyan"] {
+  color: #62edff;
+}
+
 .barrier-phase {
   display: flex;
   align-items: center;
@@ -197,6 +249,12 @@ kbd {
   background: #1b2533;
   color: #e6f4ff;
   font: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-feedback {
+    animation: none;
+  }
 }
 
 .game-stage canvas {

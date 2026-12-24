@@ -14,6 +14,92 @@ const height = gameCanvas.height;
 const pixelScale = 0.5;
 let animationTime = 0;
 
+const GAME_STATES = Object.freeze({
+  MENU: "menu",
+  PLAYING: "playing",
+  WINNING: "winning",
+  LOSING: "losing"
+});
+
+const gameState = {
+  current: GAME_STATES.MENU,
+  level: 1,
+  levelsCompleted: 0
+};
+
+const player = {
+  x: width / 2,
+  y: height / 2,
+  radius: 12,
+  speed: 3,
+  health: 100
+};
+
+const gameObjects = {
+  centrifuge: {
+    x: width / 2,
+    y: height / 2,
+    rotation: 0
+  },
+  densityDrums: [],
+  ores: []
+};
+
+function requireGameState(expectedState, action) {
+  if (gameState.current !== expectedState) {
+    throw new Error(`Cannot ${action} while the game is ${gameState.current}.`);
+  }
+}
+
+function startGame() {
+  if (gameState.current === GAME_STATES.PLAYING) {
+    throw new Error("Cannot start a new game while a game is already in progress.");
+  }
+
+  gameState.level = 1;
+  gameState.levelsCompleted = 0;
+  player.x = width / 2;
+  player.y = height / 2;
+  player.health = 100;
+  gameObjects.centrifuge.rotation = 0;
+  gameObjects.densityDrums.length = 0;
+  gameObjects.ores.length = 0;
+  gameState.current = GAME_STATES.PLAYING;
+}
+
+function completeLevel() {
+  requireGameState(GAME_STATES.PLAYING, "complete a level");
+  gameState.levelsCompleted += 1;
+  gameState.current = GAME_STATES.WINNING;
+}
+
+function advanceLevel() {
+  requireGameState(GAME_STATES.WINNING, "advance to the next level");
+  gameState.level += 1;
+  gameState.current = GAME_STATES.PLAYING;
+}
+
+function loseGame() {
+  requireGameState(GAME_STATES.PLAYING, "lose the game");
+  gameState.current = GAME_STATES.LOSING;
+}
+
+function returnToMenu() {
+  gameState.current = GAME_STATES.MENU;
+}
+
+window.geodeGame = {
+  states: GAME_STATES,
+  state: gameState,
+  player,
+  objects: gameObjects,
+  start: startGame,
+  completeLevel,
+  advanceLevel,
+  lose: loseGame,
+  returnToMenu
+};
+
 function resizeBackgroundBuffer() {
   const bufferWidth = Math.max(1, Math.round(gameCanvas.width * pixelScale));
   const bufferHeight = Math.max(1, Math.round(gameCanvas.height * pixelScale));

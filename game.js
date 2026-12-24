@@ -558,7 +558,7 @@ window.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (["arrowleft", "arrowright", "a", "d", "i", "j", "k", "l"].includes(key)) {
+  if (!event.repeat && ["arrowleft", "arrowright", "a", "d", "i", "j", "k", "l"].includes(key)) {
     pressedKeys.add(key);
   }
 });
@@ -736,6 +736,7 @@ function updatePlayerShardCollision(delta) {
   player.invulnerabilityTime = SHARD_INVULNERABILITY_TIME;
   player.x = gameObjects.centrifuge.x;
   player.y = gameObjects.centrifuge.y;
+  ["i", "j", "k", "l"].forEach((key) => pressedKeys.delete(key));
   player.speed = player.baseSpeed;
   player.barrierEffect = "none";
   updatePlayerHealthStatus();

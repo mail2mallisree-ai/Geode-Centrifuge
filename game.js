@@ -536,7 +536,7 @@ function updateOreMovement(delta) {
         ore.orbitDirection *= -1;
         const direction = Math.sign(drumSpin * ore.spinFactor * ore.orbitDirection) || -1;
         const clearance = (ore.radius + barrier.thickness) / Math.max(ore.orbitRadius, 1);
-        ore.angle = barrier.angle - direction * clearance;
+        ore.angle = barrier.angle + direction * clearance;
         ore.orbitRadius = previousOrbitRadius;
         ore.x = drum.x + Math.cos(ore.angle) * ore.orbitRadius;
         ore.y = drum.y + Math.sin(ore.angle) * ore.orbitRadius;

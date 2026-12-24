@@ -1008,6 +1008,30 @@ function drawMachineNode(drum, collector, index, time, pulse, activeColor, spinn
   machineContext.restore();
 }
 
+function drawBarrierGate(barrier, drum, time) {
+  const segment = getBarrierSegment(barrier, drum);
+  const active = barrier.state === BARRIER_STATES.ACTIVE;
+  const interacting = barrier.interaction !== "idle";
+
+  machineContext.save();
+  machineContext.globalAlpha = active ? 0.9 : 0.28;
+  machineContext.strokeStyle = barrier.color;
+  machineContext.fillStyle = barrier.color;
+  machineContext.lineWidth = active ? 4 : 2;
+  machineContext.lineCap = "square";
+  machineContext.setLineDash(active ? [] : [2, 4]);
+  machineContext.shadowColor = barrier.color;
+  machineContext.shadowBlur = active ? (interacting ? 12 : 7 + Math.sin(time * 4) * 2) : 0;
+  machineContext.beginPath();
+  machineContext.moveTo(segment.startX, segment.startY);
+  machineContext.lineTo(segment.endX, segment.endY);
+  machineContext.stroke();
+  machineContext.setLineDash([]);
+  machineContext.fillRect(segment.startX - 2, segment.startY - 2, 4, 4);
+  machineContext.fillRect(segment.endX - 2, segment.endY - 2, 4, 4);
+  machineContext.restore();
+}
+
 function drawCentrifuge(time, delta) {
   const running = gameState.current === GAME_STATES.PLAYING;
   const leftPressed = pressedKeys.has("arrowleft") || pressedKeys.has("a");
@@ -1090,6 +1114,9 @@ function drawCentrifuge(time, delta) {
       throw new Error(`Missing collector zone for drum "${drum.id}".`);
     }
     drawMachineNode(drum, collector, index, time, pulse, statusColor, isSpinning);
+    gameObjects.barriers.forEach((barrier) => {
+      drawBarrierGate(barrier, drum, time);
+    });
   });
 
   machineContext.save();
@@ -1152,6 +1179,7 @@ function renderCave(timestamp) {
   canvasContext.drawImage(backgroundBuffer, 0, 0, canvas.width, canvas.height);
   drawCentrifuge(time, delta);
   updateOreMovement(delta);
+  updatePlayerBarrierInteractions();
   drawOres(time);
 
   if (!reducedMotion) {

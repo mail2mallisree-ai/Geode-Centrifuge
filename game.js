@@ -9,12 +9,17 @@ const oreContext = oreCanvas.getContext("2d");
 const collectionCount = document.getElementById("collection-count");
 const collectionMeter = document.getElementById("collection-meter");
 const collectionLog = document.getElementById("collection-log");
+const gameStatePanel = document.getElementById("game-state");
+const gameStateTitle = document.getElementById("game-state-title");
+const gameStateMessage = document.getElementById("game-state-message");
+const levelStatus = document.getElementById("level-status");
 const barrierStatusLabel = document.getElementById("barrier-status");
 const backgroundBuffer = document.createElement("canvas");
 const backgroundContext = backgroundBuffer.getContext("2d");
 
 if (!context || !canvasContext || !machineContext || !oreContext || !collectionCount ||
-    !collectionMeter || !collectionLog || !barrierStatusLabel || !backgroundContext) {
+    !collectionMeter || !collectionLog || !gameStatePanel || !gameStateTitle ||
+    !gameStateMessage || !levelStatus || !barrierStatusLabel || !backgroundContext) {
   throw new Error("Unable to initialize the game canvases.");
 }
 
@@ -223,6 +228,25 @@ function updateCollectionProgress() {
   );
 }
 
+function updateGameStatus() {
+  const stateMessages = {
+    [GAME_STATES.MENU]: ["Geode Centrifuge", "Press Enter to start"],
+    [GAME_STATES.PLAYING]: ["Playing", "Collect every ore to complete the level"],
+    [GAME_STATES.WINNING]: ["Level complete!", "Press Enter to continue"],
+    [GAME_STATES.LOSING]: ["Game over", "Press Enter to try again"]
+  };
+  const [title, message] = stateMessages[gameState.current];
+
+  if (!title || !message) {
+    throw new Error(`Unknown game state "${gameState.current}".`);
+  }
+
+  gameStateTitle.textContent = title;
+  gameStateMessage.textContent = message;
+  gameStatePanel.hidden = gameState.current === GAME_STATES.PLAYING;
+  levelStatus.textContent = `Level ${gameState.level} · ${gameState.levelsCompleted} completed`;
+}
+
 let lastBarrierStatus = "";
 
 function updateBarrierStatus() {
@@ -269,6 +293,7 @@ function resetOreCollection() {
   gameState.collection.collected = 0;
   gameState.collection.total = ores.length;
   updateCollectionProgress();
+  updateGameStatus();
 }
 
 updateCollectionProgress();
@@ -289,6 +314,9 @@ function startGame() {
   player.x = width / 2;
   player.y = height / 2;
   player.health = 100;
+  player.speed = player.baseSpeed;
+  player.barrierEffect = "none";
+  gameObjects.barriers.forEach((barrier) => setBarrierActive(barrier.id, false));
   gameObjects.centrifuge.rotation = 0;
   gameObjects.centrifuge.angularVelocity = 0;
   gameObjects.densityDrums.forEach((drum) => {
@@ -297,12 +325,14 @@ function startGame() {
   resetOreCollection();
   pressedKeys.clear();
   gameState.current = GAME_STATES.PLAYING;
+  updateGameStatus();
 }
 
 function completeLevel() {
   requireGameState(GAME_STATES.PLAYING, "complete a level");
   gameState.levelsCompleted += 1;
   gameState.current = GAME_STATES.WINNING;
+  updateGameStatus();
 }
 
 function advanceLevel() {
@@ -313,18 +343,26 @@ function advanceLevel() {
   gameObjects.densityDrums.forEach((drum) => {
     drum.rotation = 0;
   });
+  player.x = width / 2;
+  player.y = height / 2;
+  player.health = 100;
+  gameObjects.barriers.forEach((barrier) => setBarrierActive(barrier.id, false));
   resetOreCollection();
   gameState.current = GAME_STATES.PLAYING;
+  updateGameStatus();
 }
 
 function loseGame() {
   requireGameState(GAME_STATES.PLAYING, "lose the game");
   gameState.current = GAME_STATES.LOSING;
+  pressedKeys.clear();
+  updateGameStatus();
 }
 
 function returnToMenu() {
   pressedKeys.clear();
   gameState.current = GAME_STATES.MENU;
+  updateGameStatus();
 }
 
 window.geodeGame = {
@@ -593,8 +631,7 @@ function updateOreMovement(delta) {
       updateCollectionProgress();
 
       if (gameState.collection.collected === gameState.collection.total) {
-        gameState.levelsCompleted += 1;
-        gameState.current = GAME_STATES.WINNING;
+        completeLevel();
       }
     }
   }

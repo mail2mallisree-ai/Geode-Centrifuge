@@ -17,12 +17,17 @@
         <canvas id="game-canvas" width="800" height="600" aria-label="Game area">
           Your browser does not support HTML Canvas.
         </canvas>
+        <div class="game-state" id="game-state" role="status" aria-live="polite">
+          <strong id="game-state-title">Geode Centrifuge</strong>
+          <span id="game-state-message">Press Enter to start</span>
+        </div>
       </div>
       <p class="collection-progress" role="status" aria-live="polite">
         <span>Ore collected</span>
         <strong id="collection-count">0 / 8</strong>
         <progress id="collection-meter" max="8" value="0" aria-label="Ore collection progress"></progress>
       </p>
+      <p class="level-status" id="level-status" aria-live="polite">Level 1 &middot; 0 completed</p>
       <p class="collection-log" id="collection-log">No ores collected yet</p>
       <p class="barrier-status" id="barrier-status" role="status" aria-live="polite">
         1 Red: inactive &middot; 2 Amber: inactive &middot; 3 Cyan: inactive

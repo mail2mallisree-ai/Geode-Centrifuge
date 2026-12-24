@@ -8,10 +8,12 @@ const oreCanvas = document.getElementById("ore-sprites");
 const oreContext = oreCanvas.getContext("2d");
 const collectionCount = document.getElementById("collection-count");
 const collectionMeter = document.getElementById("collection-meter");
+const collectionLog = document.getElementById("collection-log");
 const backgroundBuffer = document.createElement("canvas");
 const backgroundContext = backgroundBuffer.getContext("2d");
 
-if (!context || !canvasContext || !machineContext || !oreContext || !collectionCount || !collectionMeter || !backgroundContext) {
+if (!context || !canvasContext || !machineContext || !oreContext || !collectionCount ||
+    !collectionMeter || !collectionLog || !backgroundContext) {
   throw new Error("Unable to initialize the game canvases.");
 }
 
@@ -59,12 +61,17 @@ const gameObjects = {
     { id: "left", x: width * 0.36, y: height / 2, radius: 48, rotation: 0 },
     { id: "right", x: width * 0.64, y: height / 2, radius: 48, rotation: 0 }
   ],
+  collectors: [
+    { id: "left-collector", name: "Left", drumId: "left", x: width * 0.36, y: height / 2, innerRadius: 38, outerRadius: 44, collectedOres: [] },
+    { id: "right-collector", name: "Right", drumId: "right", x: width * 0.64, y: height / 2, innerRadius: 38, outerRadius: 44, collectedOres: [] }
+  ],
   ores: [],
   collectedOres: []
 };
 
 const ORE_TYPES = Object.freeze({
   iron: {
+    label: "Iron",
     density: 2.6,
     glow: "#a6c1d5",
     dark: "#354b64",
@@ -74,6 +81,7 @@ const ORE_TYPES = Object.freeze({
     shape: [[-1, -0.25], [-0.62, -0.9], [0.18, -1], [0.92, -0.48], [0.78, 0.55], [0.12, 1], [-0.84, 0.62]]
   },
   copper: {
+    label: "Copper",
     density: 2.2,
     glow: "#ff9b61",
     dark: "#8d4936",
@@ -83,6 +91,7 @@ const ORE_TYPES = Object.freeze({
     shape: [[-1, -0.35], [-0.55, -0.95], [0.28, -0.82], [0.88, -0.42], [1, 0.3], [0.36, 0.94], [-0.58, 0.8], [-0.9, 0.2]]
   },
   quartz: {
+    label: "Quartz",
     density: 1,
     glow: "#68f2ff",
     dark: "#337c9c",
@@ -92,6 +101,7 @@ const ORE_TYPES = Object.freeze({
     shape: [[0, -1], [0.65, -0.32], [0.55, 0.62], [0, 1], [-0.62, 0.28], [-0.48, -0.6]]
   },
   amethyst: {
+    label: "Amethyst",
     density: 1.3,
     glow: "#c184ff",
     dark: "#62439e",
@@ -101,6 +111,7 @@ const ORE_TYPES = Object.freeze({
     shape: [[-0.8, -0.45], [-0.28, -0.95], [0.28, -0.72], [0.86, -0.12], [0.58, 0.76], [-0.18, 1], [-0.92, 0.32]]
   },
   gold: {
+    label: "Gold",
     density: 3.2,
     glow: "#ffe27a",
     dark: "#94702c",
@@ -110,6 +121,7 @@ const ORE_TYPES = Object.freeze({
     shape: [[-0.88, -0.5], [-0.28, -0.92], [0.42, -0.78], [1, -0.12], [0.72, 0.68], [0.05, 0.92], [-0.72, 0.6], [-1, 0.05]]
   },
   obsidian: {
+    label: "Obsidian",
     density: 1.8,
     glow: "#a28bff",
     dark: "#302d53",
@@ -151,7 +163,6 @@ function createOreCollection() {
       orbitRadius,
       radius,
       density: ORE_TYPES[type].density,
-      collectionRadius: drum.radius - 12 - radius * 0.5,
       spinFactor: 0.9 + (index % 3) * 0.16,
       separated: false,
       x,
@@ -171,6 +182,9 @@ function updateCollectionProgress() {
   collectionCount.textContent = `${gameState.collection.collected} / ${gameState.collection.total}`;
   collectionMeter.max = gameState.collection.total;
   collectionMeter.value = gameState.collection.collected;
+  collectionLog.textContent = gameObjects.collectedOres.length
+    ? gameObjects.collectedOres.map((ore) => `${ORE_TYPES[ore.type].label} · ${ore.collectorName}`).join("  |  ")
+    : "No ores collected yet";
   collectionMeter.setAttribute(
     "aria-label",
     `${gameState.collection.collected} of ${gameState.collection.total} ores collected`
@@ -181,6 +195,9 @@ function resetOreCollection() {
   const ores = createOreCollection();
   gameObjects.ores.splice(0, gameObjects.ores.length, ...ores);
   gameObjects.collectedOres.length = 0;
+  gameObjects.collectors.forEach((collector) => {
+    collector.collectedOres.length = 0;
+  });
   gameState.collection.collected = 0;
   gameState.collection.total = ores.length;
   updateCollectionProgress();
@@ -224,6 +241,10 @@ function advanceLevel() {
   requireGameState(GAME_STATES.WINNING, "advance to the next level");
   gameState.level += 1;
   gameObjects.centrifuge.angularVelocity = 0;
+  gameObjects.centrifuge.rotation = 0;
+  gameObjects.densityDrums.forEach((drum) => {
+    drum.rotation = 0;
+  });
   resetOreCollection();
   gameState.current = GAME_STATES.PLAYING;
 }
@@ -296,6 +317,9 @@ function updateOreMovement(delta) {
   const drumsById = new Map(
     gameObjects.densityDrums.map((drum, index) => [drum.id, { drum, index }])
   );
+  const collectorsByDrum = new Map(
+    gameObjects.collectors.map((collector) => [collector.drumId, collector])
+  );
   const spin = gameObjects.centrifuge.angularVelocity;
 
   for (let oreIndex = gameObjects.ores.length - 1; oreIndex >= 0; oreIndex -= 1) {
@@ -305,11 +329,16 @@ function updateOreMovement(delta) {
       throw new Error(`Missing centrifuge drum "${ore.drumId}" for ore "${ore.id}".`);
     }
 
+    const collector = collectorsByDrum.get(ore.drumId);
+    if (!collector) {
+      throw new Error(`Missing collector zone for ore "${ore.id}".`);
+    }
+
     const { drum, index } = drumEntry;
     const drumSpin = spin * (index === 0 ? 1 : -1);
     const targetRadius = Math.min(
       ore.baseOrbitRadius + drumSpin * drumSpin * ore.density * 1.1,
-      ore.collectionRadius
+      collector.innerRadius - ore.radius
     );
     const radiusEase = 1 - Math.exp(-5 * delta);
 
@@ -322,13 +351,22 @@ function updateOreMovement(delta) {
     ore.velocityX = (ore.x - ore.previousX) / delta;
     ore.velocityY = (ore.y - ore.previousY) / delta;
 
-    if (ore.orbitRadius >= ore.collectionRadius - 0.35) {
+    const distanceToCollector = Math.hypot(ore.x - collector.x, ore.y - collector.y);
+    const nearestOreEdge = Math.max(0, distanceToCollector - ore.radius);
+    const farthestOreEdge = distanceToCollector + ore.radius;
+    const overlapsCollector = nearestOreEdge <= collector.outerRadius &&
+      farthestOreEdge >= collector.innerRadius - 0.35;
+
+    if (overlapsCollector) {
       ore.separated = true;
+      collector.collectedOres.push(ore.id);
       gameObjects.collectedOres.push({
         id: ore.id,
         type: ore.type,
         density: ore.density,
-        drumId: ore.drumId
+        drumId: ore.drumId,
+        collectorId: collector.id,
+        collectorName: collector.name
       });
       gameObjects.ores.splice(oreIndex, 1);
       gameState.collection.collected += 1;

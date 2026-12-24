@@ -70,9 +70,9 @@ const gameObjects = {
     { id: "right", x: width * 0.64, y: height / 2, radius: 48, rotation: 0 }
   ],
   barriers: [
-    { id: "red", label: "Red", color: "#ff6378", effect: "block", angle: 0, innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE, interaction: "idle" },
-    { id: "amber", label: "Amber", color: "#ffc763", effect: "slow", angle: (Math.PI * 2) / 3, innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE, interaction: "idle" },
-    { id: "cyan", label: "Cyan", color: "#62edff", effect: "pass", angle: (Math.PI * 4) / 3, innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE, interaction: "idle" }
+    { id: "red", label: "Red", color: "#ff6378", effect: "block", angle: 0, innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE, interaction: "idle", lastInteraction: "none" },
+    { id: "amber", label: "Amber", color: "#ffc763", effect: "slow", angle: (Math.PI * 2) / 3, innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE, interaction: "idle", lastInteraction: "none" },
+    { id: "cyan", label: "Cyan", color: "#62edff", effect: "pass", angle: (Math.PI * 4) / 3, innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE, interaction: "idle", lastInteraction: "none" }
   ],
   collectors: [
     { id: "left-collector", name: "Left", drumId: "left", x: width * 0.36, y: height / 2, innerRadius: 38, outerRadius: 44, collectedOres: [] },
@@ -226,6 +226,7 @@ function setBarrierActive(id, active) {
 
   barrier.state = active ? BARRIER_STATES.ACTIVE : BARRIER_STATES.INACTIVE;
   barrier.interaction = "idle";
+  barrier.lastInteraction = "none";
   updateBarrierStatus();
 }
 
@@ -432,6 +433,7 @@ function updatePlayerBarrierInteractions() {
         : barrier.effect === "slow"
           ? "slowing"
           : "passing";
+      barrier.lastInteraction = barrier.interaction;
 
       if (barrier.effect === "block") {
         let normalX = player.x - closest.x;
@@ -528,6 +530,7 @@ function updateOreMovement(delta) {
         : barrier.effect === "slow"
           ? "slowing"
           : "passing";
+      barrier.lastInteraction = barrier.interaction;
 
       if (barrier.effect === "block") {
         ore.orbitDirection *= -1;

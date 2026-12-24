@@ -24,10 +24,15 @@
         <progress id="collection-meter" max="8" value="0" aria-label="Ore collection progress"></progress>
       </p>
       <p class="collection-log" id="collection-log">No ores collected yet</p>
+      <p class="barrier-status" id="barrier-status" role="status" aria-live="polite">
+        1 Red: inactive &middot; 2 Amber: inactive &middot; 3 Cyan: inactive
+      </p>
       <p class="controls-hint">
         <kbd>Enter</kbd> start/continue &middot;
         Hold <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> or <kbd>A</kbd>/<kbd>D</kbd> to separate and collect &middot;
         <kbd>Esc</kbd> menu
+        <br>
+        <kbd>1</kbd> Red blocks &middot; <kbd>2</kbd> Amber slows &middot; <kbd>3</kbd> Cyan passes
       </p>
     </main>
   </body>

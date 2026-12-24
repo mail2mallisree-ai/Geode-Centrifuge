@@ -104,6 +104,22 @@ h1 {
   background: linear-gradient(90deg, #647ef1, #69f2df);
 }
 
+.health-progress strong {
+  color: #ff9aa6;
+}
+
+.health-progress progress {
+  accent-color: #ff6378;
+}
+
+.health-progress progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #e6a14a, #ff6378);
+}
+
+.health-progress progress::-moz-progress-bar {
+  background: linear-gradient(90deg, #e6a14a, #ff6378);
+}
+
 .ore-type-legend {
   display: flex;
   flex-wrap: wrap;

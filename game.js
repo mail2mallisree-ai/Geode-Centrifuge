@@ -9,6 +9,8 @@ const oreContext = oreCanvas.getContext("2d");
 const collectionCount = document.getElementById("collection-count");
 const collectionMeter = document.getElementById("collection-meter");
 const collectionLog = document.getElementById("collection-log");
+const playerHealthCount = document.getElementById("player-health-count");
+const playerHealthMeter = document.getElementById("player-health-meter");
 const gameStatePanel = document.getElementById("game-state");
 const gameStateTitle = document.getElementById("game-state-title");
 const gameStateMessage = document.getElementById("game-state-message");
@@ -21,7 +23,8 @@ const backgroundBuffer = document.createElement("canvas");
 const backgroundContext = backgroundBuffer.getContext("2d");
 
 if (!context || !canvasContext || !machineContext || !oreContext || !collectionCount ||
-    !collectionMeter || !collectionLog || !gameStatePanel || !gameStateTitle ||
+    !collectionMeter || !collectionLog || !playerHealthCount || !playerHealthMeter ||
+    !gameStatePanel || !gameStateTitle ||
     !gameStateMessage || !levelStatus || !oreTypeLegend || !barrierStatusLabel ||
     !barrierPhaseLabel || !barrierPhaseMeter || !backgroundContext) {
   throw new Error("Unable to initialize the game canvases.");
@@ -34,6 +37,8 @@ let animationTime = 0;
 let previousFrameTime = 0;
 const pressedKeys = new Set();
 const maxSpinSpeed = 4.5;
+const SHARD_DAMAGE = 25;
+const SHARD_INVULNERABILITY_TIME = 1;
 
 const GAME_STATES = Object.freeze({
   MENU: "menu",
@@ -66,7 +71,8 @@ const player = {
   speed: 3,
   health: 100,
   baseSpeed: 3,
-  barrierEffect: "none"
+  barrierEffect: "none",
+  invulnerabilityTime: 0
 };
 
 const gameObjects = {
@@ -95,6 +101,32 @@ const gameObjects = {
       id: "cyan", label: "Cyan", color: "#62edff", effect: "pass", angle: (Math.PI * 4) / 3,
       innerRadius: 18, outerRadius: 40, thickness: 4, state: BARRIER_STATES.INACTIVE,
       interaction: "idle", lastInteraction: "none"
+    }
+  ],
+  shards: [
+    {
+      id: "shard-northwest", baseX: width * 0.27, baseY: height * 0.34, x: 0, y: 0,
+      radius: 11, hazardRadius: 25, color: "#ff7cf4",
+      facetColor: "rgba(255, 219, 255, 0.72)", phase: 0.2, driftX: 6, driftY: 4,
+      rotationSpeed: 0.7, rotation: 0
+    },
+    {
+      id: "shard-northeast", baseX: width * 0.73, baseY: height * 0.34, x: 0, y: 0,
+      radius: 10, hazardRadius: 24, color: "#77efff",
+      facetColor: "rgba(218, 255, 255, 0.72)", phase: 1.8, driftX: 5, driftY: 6,
+      rotationSpeed: -0.8, rotation: 0
+    },
+    {
+      id: "shard-southwest", baseX: width * 0.27, baseY: height * 0.66, x: 0, y: 0,
+      radius: 12, hazardRadius: 26, color: "#a98aff",
+      facetColor: "rgba(239, 225, 255, 0.72)", phase: 3.1, driftX: 7, driftY: 5,
+      rotationSpeed: 0.55, rotation: 0
+    },
+    {
+      id: "shard-southeast", baseX: width * 0.73, baseY: height * 0.66, x: 0, y: 0,
+      radius: 10, hazardRadius: 24, color: "#ff9d73",
+      facetColor: "rgba(255, 238, 216, 0.72)", phase: 4.7, driftX: 4, driftY: 7,
+      rotationSpeed: -0.65, rotation: 0
     }
   ],
   collectors: [
@@ -257,6 +289,12 @@ function updateCollectionProgress() {
   );
 }
 
+function updatePlayerHealthStatus() {
+  playerHealthCount.textContent = `${player.health}%`;
+  playerHealthMeter.value = player.health;
+  playerHealthMeter.setAttribute("aria-label", `${player.health}% player integrity`);
+}
+
 function updateGameStatus() {
   const stateMessages = {
     [GAME_STATES.MENU]: ["Geode Centrifuge", "Press Enter to start"],
@@ -392,6 +430,7 @@ function resetOreCollection() {
 }
 
 updateCollectionProgress();
+updatePlayerHealthStatus();
 updateGameStatus();
 
 function requireGameState(expectedState, action) {
@@ -410,8 +449,10 @@ function startGame() {
   player.x = width / 2;
   player.y = height / 2;
   player.health = 100;
+  player.invulnerabilityTime = 0;
   player.speed = player.baseSpeed;
   player.barrierEffect = "none";
+  updatePlayerHealthStatus();
   gameObjects.barriers.forEach((barrier) => setBarrierActive(barrier.id, false));
   gameObjects.centrifuge.rotation = 0;
   gameObjects.centrifuge.angularVelocity = 0;
@@ -443,6 +484,8 @@ function advanceLevel() {
   player.x = width / 2;
   player.y = height / 2;
   player.health = 100;
+  player.invulnerabilityTime = 0;
+  updatePlayerHealthStatus();
   gameObjects.barriers.forEach((barrier) => setBarrierActive(barrier.id, false));
   resetOreCollection();
   gameState.current = GAME_STATES.PLAYING;
@@ -640,6 +683,38 @@ function updatePlayerBarrierInteractions() {
   }
 }
 
+function updateShardHazards(delta, time) {
+  for (const shard of gameObjects.shards) {
+    shard.x = shard.baseX + Math.sin(time * 1.1 + shard.phase) * shard.driftX;
+    shard.y = shard.baseY + Math.cos(time * 1.4 + shard.phase) * shard.driftY;
+    shard.rotation = time * shard.rotationSpeed + shard.phase;
+  }
+
+  if (gameState.current !== GAME_STATES.PLAYING || delta <= 0) {
+    return;
+  }
+
+  player.invulnerabilityTime = Math.max(0, player.invulnerabilityTime - delta);
+  if (player.invulnerabilityTime > 0) {
+    return;
+  }
+
+  const shard = gameObjects.shards.find((candidate) =>
+    Math.hypot(player.x - candidate.x, player.y - candidate.y) <= candidate.hazardRadius
+  );
+  if (!shard) {
+    return;
+  }
+
+  player.health = Math.max(0, player.health - SHARD_DAMAGE);
+  player.invulnerabilityTime = SHARD_INVULNERABILITY_TIME;
+  updatePlayerHealthStatus();
+
+  if (player.health === 0) {
+    loseGame();
+  }
+}
+
 function updateOreMovement(delta) {
   gameObjects.barriers.forEach((barrier) => {
     barrier.interaction = "idle";
@@ -832,7 +907,68 @@ function drawOres(time) {
   oreContext.clearRect(0, 0, width, height);
   oreContext.imageSmoothingEnabled = false;
   gameObjects.ores.forEach((ore) => drawOreSprite(ore, time));
+  drawResonantShards(time);
   drawPlayer(time);
+}
+
+const RESONANT_SHARD_SHAPE = [
+  [-0.16, -1], [0.23, -0.62], [0.72, -0.39], [0.38, 0.02],
+  [0.82, 0.62], [0.08, 0.43], [-0.48, 1], [-0.39, 0.22], [-0.78, -0.42]
+];
+
+function drawResonantShards(time) {
+  gameObjects.shards.forEach((shard) => {
+    const pulse = (Math.sin(time * 5 + shard.phase) + 1) / 2;
+    const radius = shard.radius;
+
+    oreContext.save();
+    oreContext.translate(Math.round(shard.x), Math.round(shard.y));
+    oreContext.beginPath();
+    oreContext.arc(0, 0, shard.hazardRadius, 0, Math.PI * 2);
+    oreContext.strokeStyle = shard.color;
+    oreContext.lineWidth = 1;
+    oreContext.globalAlpha = 0.18 + pulse * 0.16;
+    oreContext.setLineDash([2, 4]);
+    oreContext.shadowColor = shard.color;
+    oreContext.shadowBlur = 4 + pulse * 5;
+    oreContext.stroke();
+    oreContext.setLineDash([]);
+    oreContext.globalAlpha = 1;
+    oreContext.rotate(shard.rotation);
+
+    oreContext.beginPath();
+    RESONANT_SHARD_SHAPE.forEach(([pointX, pointY], index) => {
+      const x = pointX * radius;
+      const y = pointY * radius;
+      if (index === 0) {
+        oreContext.moveTo(x, y);
+      } else {
+        oreContext.lineTo(x, y);
+      }
+    });
+    oreContext.closePath();
+    oreContext.shadowColor = shard.color;
+    oreContext.shadowBlur = 7 + pulse * 7;
+    const fill = oreContext.createLinearGradient(0, -radius, 0, radius);
+    fill.addColorStop(0, "#ffffff");
+    fill.addColorStop(0.35, shard.color);
+    fill.addColorStop(1, "#281d45");
+    oreContext.fillStyle = fill;
+    oreContext.fill();
+    oreContext.shadowBlur = 0;
+    oreContext.strokeStyle = shard.facetColor;
+    oreContext.lineWidth = 1;
+    oreContext.stroke();
+    oreContext.beginPath();
+    oreContext.moveTo(0, 0);
+    oreContext.lineTo(RESONANT_SHARD_SHAPE[0][0] * radius, RESONANT_SHARD_SHAPE[0][1] * radius);
+    oreContext.lineTo(RESONANT_SHARD_SHAPE[2][0] * radius, RESONANT_SHARD_SHAPE[2][1] * radius);
+    oreContext.lineTo(RESONANT_SHARD_SHAPE[4][0] * radius, RESONANT_SHARD_SHAPE[4][1] * radius);
+    oreContext.closePath();
+    oreContext.fillStyle = shard.facetColor;
+    oreContext.fill();
+    oreContext.restore();
+  });
 }
 
 function drawPlayer(time) {
@@ -847,6 +983,9 @@ function drawPlayer(time) {
 
   oreContext.save();
   oreContext.translate(Math.round(player.x), Math.round(player.y));
+  oreContext.globalAlpha = player.invulnerabilityTime > 0 && Math.floor(time * 18) % 2 === 0
+    ? 0.35
+    : 1;
   oreContext.beginPath();
   oreContext.arc(0, 0, player.radius, 0, Math.PI * 2);
   oreContext.fillStyle = "rgba(10, 22, 36, 0.9)";
@@ -1485,6 +1624,7 @@ function renderCave(timestamp) {
   updateOreMovement(delta);
   updatePlayerMovement(delta);
   updatePlayerBarrierInteractions();
+  updateShardHazards(delta, time);
   drawOres(time);
 
   if (!reducedMotion) {

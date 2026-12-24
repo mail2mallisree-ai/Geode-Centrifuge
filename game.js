@@ -938,6 +938,7 @@ function drawOreSprite(ore, time) {
   const radius = ore.radius;
   const x = Math.round(ore.x);
   const y = Math.round(ore.y);
+  const hazardFlash = ore.hazardFlashTime > 0;
 
   oreContext.save();
   oreContext.translate(x, y);
@@ -955,8 +956,8 @@ function drawOreSprite(ore, time) {
   oreContext.closePath();
 
   const pulse = (Math.sin(time * 2 + ore.angle) + 1) / 2;
-  oreContext.shadowColor = appearance.glow;
-  oreContext.shadowBlur = 4 + pulse * 4;
+  oreContext.shadowColor = hazardFlash ? "#ffffff" : appearance.glow;
+  oreContext.shadowBlur = hazardFlash ? 10 : 4 + pulse * 4;
   const fill = oreContext.createLinearGradient(-radius, -radius, radius, radius);
   fill.addColorStop(0, appearance.light);
   fill.addColorStop(0.52, appearance.edge);
@@ -964,7 +965,7 @@ function drawOreSprite(ore, time) {
   oreContext.fillStyle = fill;
   oreContext.fill();
   oreContext.shadowBlur = 0;
-  oreContext.strokeStyle = appearance.light;
+  oreContext.strokeStyle = hazardFlash ? "#ffffff" : appearance.light;
   oreContext.lineWidth = 1;
   oreContext.stroke();
 
@@ -1006,17 +1007,20 @@ function drawResonantShards(time) {
   gameObjects.shards.forEach((shard) => {
     const pulse = (Math.sin(time * 5 + shard.phase) + 1) / 2;
     const radius = shard.radius;
+    const active = gameState.level >= 2;
+    const shardColor = active ? shard.color : "#657681";
+    const facetColor = active ? shard.facetColor : "rgba(182, 198, 205, 0.42)";
 
     oreContext.save();
     oreContext.translate(Math.round(shard.x), Math.round(shard.y));
     oreContext.beginPath();
     oreContext.arc(0, 0, shard.hazardRadius, 0, Math.PI * 2);
-    oreContext.strokeStyle = shard.color;
+    oreContext.strokeStyle = shardColor;
     oreContext.lineWidth = 1;
-    oreContext.globalAlpha = 0.18 + pulse * 0.16;
+    oreContext.globalAlpha = active ? 0.18 + pulse * 0.16 : 0.07;
     oreContext.setLineDash([2, 4]);
-    oreContext.shadowColor = shard.color;
-    oreContext.shadowBlur = 4 + pulse * 5;
+    oreContext.shadowColor = shardColor;
+    oreContext.shadowBlur = active ? 4 + pulse * 5 : 1;
     oreContext.stroke();
     oreContext.setLineDash([]);
     oreContext.globalAlpha = 1;
@@ -1033,16 +1037,16 @@ function drawResonantShards(time) {
       }
     });
     oreContext.closePath();
-    oreContext.shadowColor = shard.color;
-    oreContext.shadowBlur = 7 + pulse * 7;
+    oreContext.shadowColor = shardColor;
+    oreContext.shadowBlur = active ? 7 + pulse * 7 : 1;
     const fill = oreContext.createLinearGradient(0, -radius, 0, radius);
-    fill.addColorStop(0, "#ffffff");
-    fill.addColorStop(0.35, shard.color);
-    fill.addColorStop(1, "#281d45");
+    fill.addColorStop(0, active ? "#ffffff" : "#b7c3ca");
+    fill.addColorStop(0.35, shardColor);
+    fill.addColorStop(1, active ? "#281d45" : "#26323a");
     oreContext.fillStyle = fill;
     oreContext.fill();
     oreContext.shadowBlur = 0;
-    oreContext.strokeStyle = shard.facetColor;
+    oreContext.strokeStyle = facetColor;
     oreContext.lineWidth = 1;
     oreContext.stroke();
     oreContext.beginPath();
@@ -1051,7 +1055,7 @@ function drawResonantShards(time) {
     oreContext.lineTo(RESONANT_SHARD_SHAPE[2][0] * radius, RESONANT_SHARD_SHAPE[2][1] * radius);
     oreContext.lineTo(RESONANT_SHARD_SHAPE[4][0] * radius, RESONANT_SHARD_SHAPE[4][1] * radius);
     oreContext.closePath();
-    oreContext.fillStyle = shard.facetColor;
+    oreContext.fillStyle = facetColor;
     oreContext.fill();
     oreContext.restore();
   });
@@ -1064,7 +1068,7 @@ function drawPlayer(time) {
     passing: "#62edff",
     none: "#e5ffff"
   };
-  const color = colors[player.barrierEffect];
+  const color = player.invulnerabilityTime > 0 ? "#ff6378" : colors[player.barrierEffect];
   const pulse = (Math.sin(time * 5) + 1) / 2;
 
   oreContext.save();
@@ -1702,6 +1706,7 @@ function renderCave(timestamp) {
   resizeBackgroundBuffer();
   drawCave(time);
   updateBarrierCycle(delta);
+  updateShardPositions(time);
 
   canvasContext.imageSmoothingEnabled = false;
   canvasContext.clearRect(0, 0, canvas.width, canvas.height);
@@ -1710,7 +1715,7 @@ function renderCave(timestamp) {
   updateOreMovement(delta);
   updatePlayerMovement(delta);
   updatePlayerBarrierInteractions();
-  updateShardHazards(delta, time);
+  updatePlayerShardCollision(delta);
   drawOres(time);
 
   if (!reducedMotion) {

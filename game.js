@@ -45,8 +45,6 @@ const gameState = {
   collection: {
     collected: 0,
     total: 0
-    baseSpeed: 3,
-    barrierEffect: "none"
   }
 };
 
@@ -55,7 +53,9 @@ const player = {
   y: height / 2,
   radius: 12,
   speed: 3,
-  health: 100
+  health: 100,
+  baseSpeed: 3,
+  barrierEffect: "none"
 };
 
 const gameObjects = {

@@ -57,6 +57,26 @@ h1 {
   display: none;
 }
 
+.game-state-action {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid #78dce8;
+  border-radius: 0.4rem;
+  background: #152b39;
+  color: #baf7ff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.game-state-action:hover {
+  background: #204252;
+}
+
+.game-state-action:focus-visible {
+  outline: 2px solid #f3f5f8;
+  outline-offset: 3px;
+}
+
 .action-feedback {
   position: absolute;
   z-index: 2;
@@ -285,4 +305,6 @@ kbd {
 
 #game-canvas {
   background: transparent;
+  cursor: crosshair;
+  touch-action: none;
 }

@@ -104,6 +104,33 @@ h1 {
   background: linear-gradient(90deg, #647ef1, #69f2df);
 }
 
+.ore-type-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2rem 0.65rem;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  color: #c4deed;
+  font-size: clamp(0.58rem, 1.5vh, 0.68rem);
+  list-style: none;
+}
+
+.ore-type-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+.ore-type-swatch {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--ore-color);
+  box-shadow: 0 0 0.35rem var(--ore-color);
+}
+
 .level-status {
   margin: 0.3rem 0 0;
   color: #92f2ff;

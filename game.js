@@ -13,13 +13,14 @@ const gameStatePanel = document.getElementById("game-state");
 const gameStateTitle = document.getElementById("game-state-title");
 const gameStateMessage = document.getElementById("game-state-message");
 const levelStatus = document.getElementById("level-status");
+const oreTypeLegend = document.getElementById("ore-type-legend");
 const barrierStatusLabel = document.getElementById("barrier-status");
 const backgroundBuffer = document.createElement("canvas");
 const backgroundContext = backgroundBuffer.getContext("2d");
 
 if (!context || !canvasContext || !machineContext || !oreContext || !collectionCount ||
     !collectionMeter || !collectionLog || !gameStatePanel || !gameStateTitle ||
-    !gameStateMessage || !levelStatus || !barrierStatusLabel || !backgroundContext) {
+    !gameStateMessage || !levelStatus || !oreTypeLegend || !barrierStatusLabel || !backgroundContext) {
   throw new Error("Unable to initialize the game canvases.");
 }
 
@@ -167,6 +168,23 @@ const ORE_TYPES = Object.freeze({
     shape: [[-0.92, -0.12], [-0.48, -0.82], [0.1, -1], [0.42, -0.35], [0.95, -0.1], [0.55, 0.88], [-0.22, 0.68], [-0.72, 0.95]]
   }
 });
+
+function renderOreTypeLegend() {
+  Object.values(ORE_TYPES).forEach((oreType) => {
+    const item = document.createElement("li");
+    const swatch = document.createElement("span");
+    const label = document.createElement("span");
+    swatch.className = "ore-type-swatch";
+    swatch.setAttribute("aria-hidden", "true");
+    swatch.style.setProperty("--ore-color", oreType.glow);
+    label.textContent = `${oreType.label} · ${oreType.density}`;
+    item.appendChild(swatch);
+    item.appendChild(label);
+    oreTypeLegend.appendChild(item);
+  });
+}
+
+renderOreTypeLegend();
 
 function createOreCollection() {
   const oreSeeds = [

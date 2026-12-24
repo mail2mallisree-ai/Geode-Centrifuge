@@ -177,6 +177,7 @@ function createOreCollection() {
       radius,
       density: ORE_TYPES[type].density,
       spinFactor: 0.9 + (index % 3) * 0.16,
+      orbitDirection: 1,
       separated: false,
       x,
       y,
@@ -360,7 +361,107 @@ window.addEventListener("blur", () => {
   pressedKeys.clear();
 });
 
+function getBarrierSegment(barrier, drum) {
+  const startX = drum.x + Math.cos(barrier.angle) * barrier.innerRadius;
+  const startY = drum.y + Math.sin(barrier.angle) * barrier.innerRadius;
+  const endX = drum.x + Math.cos(barrier.angle) * barrier.outerRadius;
+  const endY = drum.y + Math.sin(barrier.angle) * barrier.outerRadius;
+  return { startX, startY, endX, endY };
+}
+
+function closestPointOnSegment(x, y, segment) {
+  const deltaX = segment.endX - segment.startX;
+  const deltaY = segment.endY - segment.startY;
+  const lengthSquared = deltaX * deltaX + deltaY * deltaY;
+  const projection = lengthSquared === 0
+    ? 0
+    : Math.max(0, Math.min(1, ((x - segment.startX) * deltaX + (y - segment.startY) * deltaY) / lengthSquared));
+  return {
+    x: segment.startX + projection * deltaX,
+    y: segment.startY + projection * deltaY
+  };
+}
+
+function pointToSegmentDistance(x, y, segment) {
+  const closest = closestPointOnSegment(x, y, segment);
+  return Math.hypot(x - closest.x, y - closest.y);
+}
+
+function segmentsIntersect(first, second) {
+  const orientation = (ax, ay, bx, by, cx, cy) =>
+    (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  const firstStart = orientation(first.startX, first.startY, first.endX, first.endY, second.startX, second.startY);
+  const firstEnd = orientation(first.startX, first.startY, first.endX, first.endY, second.endX, second.endY);
+  const secondStart = orientation(second.startX, second.startY, second.endX, second.endY, first.startX, first.startY);
+  const secondEnd = orientation(second.startX, second.startY, second.endX, second.endY, first.endX, first.endY);
+  return firstStart * firstEnd < 0 && secondStart * secondEnd < 0;
+}
+
+function segmentToSegmentDistance(first, second) {
+  if (segmentsIntersect(first, second)) {
+    return 0;
+  }
+
+  return Math.min(
+    pointToSegmentDistance(first.startX, first.startY, second),
+    pointToSegmentDistance(first.endX, first.endY, second),
+    pointToSegmentDistance(second.startX, second.startY, first),
+    pointToSegmentDistance(second.endX, second.endY, first)
+  );
+}
+
+function updatePlayerBarrierInteractions() {
+  player.speed = player.baseSpeed;
+  player.barrierEffect = "none";
+
+  for (const barrier of gameObjects.barriers) {
+    if (barrier.state !== BARRIER_STATES.ACTIVE) {
+      continue;
+    }
+
+    for (const drum of gameObjects.densityDrums) {
+      const segment = getBarrierSegment(barrier, drum);
+      const closest = closestPointOnSegment(player.x, player.y, segment);
+      const distance = Math.hypot(player.x - closest.x, player.y - closest.y);
+      if (distance > player.radius + barrier.thickness / 2) {
+        continue;
+      }
+
+      barrier.interaction = barrier.effect === "block"
+        ? "blocking"
+        : barrier.effect === "slow"
+          ? "slowing"
+          : "passing";
+
+      if (barrier.effect === "block") {
+        let normalX = player.x - closest.x;
+        let normalY = player.y - closest.y;
+        if (distance === 0) {
+          const segmentX = segment.endX - segment.startX;
+          const segmentY = segment.endY - segment.startY;
+          normalX = -segmentY;
+          normalY = segmentX;
+        }
+        const normalLength = Math.hypot(normalX, normalY) || 1;
+        const separation = player.radius + barrier.thickness / 2 - distance + 0.5;
+        player.x += (normalX / normalLength) * separation;
+        player.y += (normalY / normalLength) * separation;
+        player.barrierEffect = "blocked";
+      } else if (barrier.effect === "slow") {
+        player.speed = Math.min(player.speed, player.baseSpeed * 0.45);
+        player.barrierEffect = "slowed";
+      } else if (player.barrierEffect === "none") {
+        player.barrierEffect = "passing";
+      }
+    }
+  }
+}
+
 function updateOreMovement(delta) {
+  gameObjects.barriers.forEach((barrier) => {
+    barrier.interaction = "idle";
+  });
+
   if (gameState.current !== GAME_STATES.PLAYING || delta <= 0) {
     gameObjects.ores.forEach((ore) => {
       ore.velocityX = 0;
@@ -399,10 +500,53 @@ function updateOreMovement(delta) {
 
     ore.previousX = ore.x;
     ore.previousY = ore.y;
-    ore.angle += drumSpin * ore.spinFactor * delta;
+    const previousAngle = ore.angle;
+    const previousOrbitRadius = ore.orbitRadius;
+    ore.angle += drumSpin * ore.spinFactor * ore.orbitDirection * delta;
     ore.orbitRadius += (targetRadius - ore.orbitRadius) * radiusEase;
     ore.x = drum.x + Math.cos(ore.angle) * ore.orbitRadius;
     ore.y = drum.y + Math.sin(ore.angle) * ore.orbitRadius;
+
+    const movementSegment = {
+      startX: ore.previousX,
+      startY: ore.previousY,
+      endX: ore.x,
+      endY: ore.y
+    };
+    for (const barrier of gameObjects.barriers) {
+      if (barrier.state !== BARRIER_STATES.ACTIVE) {
+        continue;
+      }
+
+      const barrierSegment = getBarrierSegment(barrier, drum);
+      if (segmentToSegmentDistance(movementSegment, barrierSegment) > ore.radius + barrier.thickness / 2) {
+        continue;
+      }
+
+      barrier.interaction = barrier.effect === "block"
+        ? "blocking"
+        : barrier.effect === "slow"
+          ? "slowing"
+          : "passing";
+
+      if (barrier.effect === "block") {
+        ore.orbitDirection *= -1;
+        const direction = Math.sign(drumSpin * ore.spinFactor * ore.orbitDirection) || -1;
+        const clearance = (ore.radius + barrier.thickness) / Math.max(ore.orbitRadius, 1);
+        ore.angle = barrier.angle - direction * clearance;
+        ore.orbitRadius = previousOrbitRadius;
+        ore.x = drum.x + Math.cos(ore.angle) * ore.orbitRadius;
+        ore.y = drum.y + Math.sin(ore.angle) * ore.orbitRadius;
+        break;
+      }
+
+      if (barrier.effect === "slow") {
+        ore.angle = previousAngle + (ore.angle - previousAngle) * 0.45;
+        ore.x = drum.x + Math.cos(ore.angle) * ore.orbitRadius;
+        ore.y = drum.y + Math.sin(ore.angle) * ore.orbitRadius;
+      }
+    }
+
     ore.velocityX = (ore.x - ore.previousX) / delta;
     ore.velocityY = (ore.y - ore.previousY) / delta;
 

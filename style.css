@@ -13,7 +13,7 @@ body {
 }
 
 main {
-  width: min(calc(100% - 2rem), 800px, calc(133.333vh - 10.5rem));
+  width: min(calc(100% - 2rem), 800px, max(14rem, calc(100vh - 10rem)));
   text-align: center;
 }
 

@@ -19,6 +19,8 @@ const oreTypeLegend = document.getElementById("ore-type-legend");
 const barrierStatusLabel = document.getElementById("barrier-status");
 const barrierPhaseLabel = document.getElementById("barrier-phase-label");
 const barrierPhaseMeter = document.getElementById("barrier-phase-meter");
+const introControls = document.getElementById("intro-controls");
+const advancedControls = document.getElementById("advanced-controls");
 const backgroundBuffer = document.createElement("canvas");
 const backgroundContext = backgroundBuffer.getContext("2d");
 
@@ -26,7 +28,8 @@ if (!context || !canvasContext || !machineContext || !oreContext || !collectionC
     !collectionMeter || !collectionLog || !playerHealthCount || !playerHealthMeter ||
     !gameStatePanel || !gameStateTitle ||
     !gameStateMessage || !levelStatus || !oreTypeLegend || !barrierStatusLabel ||
-    !barrierPhaseLabel || !barrierPhaseMeter || !backgroundContext) {
+    !barrierPhaseLabel || !barrierPhaseMeter || !introControls || !advancedControls ||
+    !backgroundContext) {
   throw new Error("Unable to initialize the game canvases.");
 }
 
@@ -306,7 +309,12 @@ function updateGameStatus() {
     [GAME_STATES.WINNING]: ["Level complete!", "Press Enter to continue"],
     [GAME_STATES.LOSING]: ["Game over", "Press Enter to try again"]
   };
-  const [title, message] = stateMessages[gameState.current];
+  const [defaultTitle, defaultMessage] = stateMessages[gameState.current];
+  const introductoryMenu = gameState.current === GAME_STATES.MENU && gameState.level === 1;
+  const title = introductoryMenu ? "Level 1 · Introductory centrifuge" : defaultTitle;
+  const message = introductoryMenu
+    ? "Press Enter to begin. Spin both drums and collect all 8 ores in the outer rings."
+    : defaultMessage;
 
   if (!title || !message) {
     throw new Error(`Unknown game state "${gameState.current}".`);
@@ -317,6 +325,8 @@ function updateGameStatus() {
   gameStatePanel.hidden = gameState.current === GAME_STATES.PLAYING;
   const shardStatus = gameState.level >= 2 ? "shards active" : "shards dormant";
   levelStatus.textContent = `Level ${gameState.level} · ${gameState.levelsCompleted} completed · ${shardStatus}`;
+  introControls.hidden = gameState.level !== 1;
+  advancedControls.hidden = gameState.level === 1;
   updateBarrierPhaseDisplay();
 }
 
@@ -695,6 +705,17 @@ function updatePlayerBarrierInteractions() {
 }
 
 function updateShardPositions(time) {
+  if (gameState.level < 2) {
+    for (const shard of gameObjects.shards) {
+      shard.x = shard.baseX;
+      shard.y = shard.baseY;
+      shard.previousX = shard.x;
+      shard.previousY = shard.y;
+      shard.rotation = 0;
+    }
+    return;
+  }
+
   for (const shard of gameObjects.shards) {
     shard.previousX = shard.x;
     shard.previousY = shard.y;
@@ -1006,6 +1027,10 @@ const RESONANT_SHARD_SHAPE = [
 ];
 
 function drawResonantShards(time) {
+  if (gameState.level < 2) {
+    return;
+  }
+
   gameObjects.shards.forEach((shard) => {
     const pulse = (Math.sin(time * 5 + shard.phase) + 1) / 2;
     const radius = shard.radius;

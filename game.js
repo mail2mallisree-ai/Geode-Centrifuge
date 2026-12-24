@@ -67,6 +67,53 @@ const gameState = {
   }
 };
 
+const LEVEL_DRUM_LAYOUTS = {
+  1: [
+    {
+      id: "left", label: "DRUM 01", x: width * 0.36, y: height / 2, radius: 48,
+      spinDirection: 1, separationFactor: 1.1, collectorInnerRadius: 38, collectorOuterRadius: 44,
+      color: "#70eaff", labelSide: "below"
+    },
+    {
+      id: "right", label: "DRUM 02", x: width * 0.64, y: height / 2, radius: 48,
+      spinDirection: -1, separationFactor: 1.1, collectorInnerRadius: 38, collectorOuterRadius: 44,
+      color: "#b89aff", labelSide: "below"
+    }
+  ],
+  2: [
+    {
+      id: "alpha", label: "NODE A", x: width * 0.5, y: height * 0.28, radius: 46,
+      spinDirection: 1, separationFactor: 1.15, collectorInnerRadius: 37, collectorOuterRadius: 43,
+      color: "#70eaff", labelSide: "above"
+    },
+    {
+      id: "beta", label: "NODE B", x: width * 0.32, y: height * 0.7, radius: 46,
+      spinDirection: -1, separationFactor: 1.35, collectorInnerRadius: 37, collectorOuterRadius: 43,
+      color: "#c184ff", labelSide: "below"
+    },
+    {
+      id: "gamma", label: "NODE C", x: width * 0.68, y: height * 0.7, radius: 46,
+      spinDirection: 1, separationFactor: 0.95, collectorInnerRadius: 37, collectorOuterRadius: 43,
+      color: "#ffe27a", labelSide: "below"
+    }
+  ]
+};
+
+const LEVEL_SHARD_POSITIONS = {
+  1: [
+    [width * 0.36 - 34, height / 2 - 34],
+    [width * 0.64 + 34, height / 2 - 34],
+    [width * 0.36 - 34, height / 2 + 34],
+    [width * 0.64 + 34, height / 2 + 34]
+  ],
+  2: [
+    [width * 0.5 - 36, height * 0.28 - 28],
+    [width * 0.5 + 36, height * 0.28 - 28],
+    [width * 0.32 - 35, height * 0.7 - 27],
+    [width * 0.68 + 35, height * 0.7 - 27]
+  ]
+};
+
 const player = {
   x: width / 2,
   y: height / 2,
@@ -87,10 +134,7 @@ const gameObjects = {
     rotation: 0,
     angularVelocity: 0
   },
-  densityDrums: [
-    { id: "left", x: width * 0.36, y: height / 2, radius: 48, rotation: 0 },
-    { id: "right", x: width * 0.64, y: height / 2, radius: 48, rotation: 0 }
-  ],
+  densityDrums: [],
   barriers: [
     {
       id: "red", label: "Red", color: "#ff6378", effect: "block", angle: 0,
@@ -134,19 +178,50 @@ const gameObjects = {
       rotationSpeed: -0.65, rotation: 0
     }
   ],
-  collectors: [
-    {
-      id: "left-collector", name: "Left", drumId: "left",
-      x: width * 0.36, y: height / 2, innerRadius: 38, outerRadius: 44, collectedOres: []
-    },
-    {
-      id: "right-collector", name: "Right", drumId: "right",
-      x: width * 0.64, y: height / 2, innerRadius: 38, outerRadius: 44, collectedOres: []
-    }
-  ],
+  collectors: [],
   ores: [],
   collectedOres: []
 };
+
+function configureLevelLayout(level) {
+  const layout = LEVEL_DRUM_LAYOUTS[level === 1 ? 1 : 2];
+  const drumEntries = layout.map((entry) => {
+    const {
+      collectorInnerRadius,
+      collectorOuterRadius,
+      ...drum
+    } = entry;
+    return { ...drum, rotation: 0 };
+  });
+
+  gameObjects.densityDrums.splice(0, gameObjects.densityDrums.length, ...drumEntries);
+  gameObjects.collectors.splice(
+    0,
+    gameObjects.collectors.length,
+    ...layout.map((entry) => ({
+      id: `${entry.id}-collector`,
+      name: entry.label.replace("NODE ", ""),
+      drumId: entry.id,
+      x: entry.x,
+      y: entry.y,
+      innerRadius: entry.collectorInnerRadius,
+      outerRadius: entry.collectorOuterRadius,
+      collectedOres: []
+    }))
+  );
+
+  const shardPositions = LEVEL_SHARD_POSITIONS[level === 1 ? 1 : 2];
+  gameObjects.shards.forEach((shard, index) => {
+    [shard.baseX, shard.baseY] = shardPositions[index];
+    shard.x = shard.baseX;
+    shard.y = shard.baseY;
+    shard.previousX = shard.x;
+    shard.previousY = shard.y;
+    shard.rotation = 0;
+  });
+}
+
+configureLevelLayout(gameState.level);
 
 const barrierCycle = {
   index: -1,
@@ -235,16 +310,31 @@ function renderOreTypeLegend() {
 renderOreTypeLegend();
 
 function createOreCollection() {
-  const oreSeeds = [
-    ["iron", "left", -0.35, 13],
-    ["copper", "left", 1.65, 20],
-    ["quartz", "left", 3.5, 15],
-    ["gold", "left", 5.2, 22],
-    ["amethyst", "right", 0.45, 19],
-    ["obsidian", "right", 2.45, 14],
-    ["copper", "right", 4.15, 23],
-    ["quartz", "right", 5.6, 12]
-  ];
+  const oreSeeds = gameState.level === 1
+    ? [
+      ["iron", "left", -0.35, 13],
+      ["copper", "left", 1.65, 20],
+      ["quartz", "left", 3.5, 15],
+      ["gold", "left", 5.2, 22],
+      ["amethyst", "right", 0.45, 19],
+      ["obsidian", "right", 2.45, 14],
+      ["copper", "right", 4.15, 23],
+      ["quartz", "right", 5.6, 12]
+    ]
+    : [
+      ["iron", "alpha", -0.4, 14],
+      ["quartz", "alpha", 1.3, 18],
+      ["gold", "alpha", 3.1, 16],
+      ["copper", "alpha", 5.2, 21],
+      ["amethyst", "beta", 0.15, 15],
+      ["obsidian", "beta", 1.8, 20],
+      ["iron", "beta", 3.35, 18],
+      ["gold", "beta", 5.2, 13],
+      ["copper", "gamma", 0.65, 19],
+      ["quartz", "gamma", 2.4, 13],
+      ["obsidian", "gamma", 4.0, 21],
+      ["amethyst", "gamma", 5.6, 16]
+    ];
 
   return oreSeeds.map(([type, drumId, angle, orbitRadius], index) => {
     const drum = gameObjects.densityDrums.find((candidate) => candidate.id === drumId);
@@ -324,7 +414,7 @@ function updateGameStatus() {
   gameStateMessage.textContent = message;
   gameStatePanel.hidden = gameState.current === GAME_STATES.PLAYING;
   const shardStatus = gameState.level >= 2 ? "shards active" : "shards dormant";
-  levelStatus.textContent = `Level ${gameState.level} · ${gameState.levelsCompleted} completed · ${shardStatus}`;
+  levelStatus.textContent = `Level ${gameState.level} · ${gameState.levelsCompleted} completed · ${gameObjects.densityDrums.length} nodes · ${shardStatus}`;
   introControls.hidden = gameState.level !== 1;
   advancedControls.hidden = gameState.level === 1;
   updateBarrierPhaseDisplay();
@@ -379,12 +469,29 @@ function activateBarrierPhase(index, manualOverride = false, elapsed = 0) {
   updateBarrierPhaseDisplay();
 }
 
+function resetBarrierCycle() {
+  barrierCycle.index = -1;
+  barrierCycle.elapsed = 0;
+  barrierCycle.manualOverride = false;
+  gameObjects.barriers.forEach((barrier) => {
+    barrier.state = BARRIER_STATES.INACTIVE;
+    barrier.interaction = "idle";
+    barrier.lastInteraction = "none";
+  });
+  updateBarrierStatus();
+  updateBarrierPhaseDisplay();
+}
+
 function selectBarrierPhase(index) {
+  if (gameState.current !== GAME_STATES.PLAYING || gameState.level < 2) {
+    return;
+  }
+
   activateBarrierPhase(index, true);
 }
 
 function updateBarrierCycle(delta) {
-  if (gameState.current !== GAME_STATES.PLAYING || delta <= 0) {
+  if (gameState.current !== GAME_STATES.PLAYING || gameState.level < 2 || delta <= 0) {
     return;
   }
 
@@ -423,7 +530,9 @@ function toggleBarrier(id) {
     throw new Error(`Unknown centrifuge barrier "${id}".`);
   }
   if (gameState.current === GAME_STATES.PLAYING) {
-    selectBarrierPhase(gameObjects.barriers.indexOf(barrier));
+    if (gameState.level >= 2) {
+      selectBarrierPhase(gameObjects.barriers.indexOf(barrier));
+    }
     return barrier.state;
   }
   setBarrierActive(id, barrier.state !== BARRIER_STATES.ACTIVE);
@@ -461,6 +570,7 @@ function startGame() {
 
   gameState.level = 1;
   gameState.levelsCompleted = 0;
+  configureLevelLayout(gameState.level);
   player.x = width / 2;
   player.y = height / 2;
   player.previousX = player.x;
@@ -470,7 +580,7 @@ function startGame() {
   player.speed = player.baseSpeed;
   player.barrierEffect = "none";
   updatePlayerHealthStatus();
-  gameObjects.barriers.forEach((barrier) => setBarrierActive(barrier.id, false));
+  resetBarrierCycle();
   gameObjects.centrifuge.rotation = 0;
   gameObjects.centrifuge.angularVelocity = 0;
   gameObjects.densityDrums.forEach((drum) => {
@@ -479,7 +589,6 @@ function startGame() {
   resetOreCollection();
   pressedKeys.clear();
   gameState.current = GAME_STATES.PLAYING;
-  activateBarrierPhase(0);
   updateGameStatus();
 }
 
@@ -493,6 +602,7 @@ function completeLevel() {
 function advanceLevel() {
   requireGameState(GAME_STATES.WINNING, "advance to the next level");
   gameState.level += 1;
+  configureLevelLayout(gameState.level);
   gameObjects.centrifuge.angularVelocity = 0;
   gameObjects.centrifuge.rotation = 0;
   gameObjects.densityDrums.forEach((drum) => {
